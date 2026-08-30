@@ -1,0 +1,13 @@
+# Visual Studio
+.vs/
+out/
+CMakeSettings.json
+
+# vcpkg
+vcpkg_installed/
+
+# Compilados
+*.obj
+*.exe
+*.pdb
+*.ilk
