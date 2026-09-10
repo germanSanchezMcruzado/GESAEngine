@@ -25,8 +25,8 @@ namespace GESA
 
 		struct Vec2D
 		{
-			float x;
-			float y;
+			double x;
+			double y;
 		};
 
 		struct InputMapID
@@ -38,13 +38,22 @@ namespace GESA
 			std::string listenerName;  
 		};
 
+		template<typename T>
+		struct CachedInput
+		{
+			std::string aliasName;
+			T* inputState;
+		};
+
 		class IInputProvider : public ISystem
 		{
 			public:
 				virtual ButtonState getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
 				virtual float getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				virtual Vec2D getMousePosition(const std::string& listenerName, const std::string& deviceName) const = 0;
-				virtual Vec2D getMouseDelta(const std::string& listenerName, const std::string& deviceName) const = 0;
+				virtual Vec2D getVec2State(const std::string& listenerName, const std::string& deviceName,const std::string& inputName) const = 0;
+				
+				virtual void attachExternalListener(void* listener, const std::string& listenerName) {}
+				virtual void removeExternalListener(void* listener) {}
 		};
 	}
 }
