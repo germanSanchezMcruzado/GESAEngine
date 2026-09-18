@@ -9,6 +9,7 @@ find_package(glfw3 CONFIG REQUIRED)
 add_library( GESAGLFW STATIC
 	src/internal/GLFWWindowProvider.cpp
 	src/internal/GLFWInputProvider.cpp
+	src/internal/GLFWManager.cpp
 	src/interfaces/GESAGLFWInterface.cpp
 )
 

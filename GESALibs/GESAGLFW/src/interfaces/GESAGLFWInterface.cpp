@@ -1,18 +1,29 @@
 #include "GESAGLFWInterface.h"
-#include "GLFWInputProvider.h"
-#include "GLFWWindowProvider.h"
+#include "GLFWManager.h"
 
-using namespace GESA::Input;
-using namespace GESA::Rendering;
-
-IInputProvider* GESA::Input::GLFW::createGLFWInputProvider()
+namespace GESA
 {
-	IInputProvider* provider = new GLFWInputProvider();
-	return provider;
-}
+	namespace GLFW
+	{
+		static GLFWManager* s_instance = nullptr;  
 
-IWindowProvider* GESA::Rendering::GLFW::createGLFWWindowProvider()
-{
-	IWindowProvider* provider = new GLFWWindowProvider();
-	return provider;
+		GESA::GLFWManager* GESAGLFWInterface::getInstance()
+		{
+			if (!s_instance)
+			{
+				s_instance = new GESA::GLFWManager();
+			}
+			return s_instance;
+		}
+
+		GESA::Rendering::IWindowProvider* GESAGLFWInterface::getWindowProvider()
+		{
+			return static_cast<GESA::Rendering::IWindowProvider*>(getInstance());
+		}
+
+		GESA::Input::IInputProvider* GESAGLFWInterface::getInputProvider()
+		{
+			return static_cast<GESA::Input::IInputProvider*>(getInstance());
+		}
+	}
 }

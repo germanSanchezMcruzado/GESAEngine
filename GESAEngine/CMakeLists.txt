@@ -14,6 +14,9 @@ target_include_directories(GESAEngine PUBLIC
 
 target_link_libraries(GESAEngine PUBLIC
     GESACore
+    GESAMath
     GESAIOS
     GESAGLFW
 )
+
+target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess)

@@ -1,45 +1,51 @@
 #pragma once
-#include <math.h> 
+#include <glm/glm.hpp>
 
 namespace GESA
 {
 	namespace Math
 	{
-		struct Vec3
+		struct Vec2
 		{
-			float x, y, z;
+			float x, y;
 
-			Vec3() : x(0.0f), y(0.0f), z(0.0f) {}
-			Vec3(float x, float y, float z) : x(x), y(y), z(z) {}
+			Vec2() : x(0.0f), y(0.0f) {}
+			Vec2(float x, float y) : x(x), y(y) {}
+			Vec2(const glm::vec2& v) : x(v.x), y(v.y) {}
 
-			Vec3 operator+(const Vec3& other) const { return Vec3(x + other.x, y + other.y, z + other.z); }
-			Vec3 operator-(const Vec3& other) const { return Vec3(x - other.x, y - other.y, z - other.z); }
-			Vec3 operator*(float scalar) const { return Vec3(x * scalar, y * scalar, z * scalar); }
-			Vec3 operator/(float scalar) const { return Vec3(x / scalar, y / scalar, z / scalar); }
+			operator glm::vec2() const { return glm::vec2(x, y); }
 
-			Vec3& operator+=(const Vec3& other) { x += other.x; y += other.y; z += other.z; return *this; }
-			Vec3& operator-=(const Vec3& other) { x -= other.x; y -= other.y; z -= other.z; return *this; }
+			Vec2 operator+(const Vec2& o) const { return Vec2(glm::vec2(*this) + glm::vec2(o)); }
+			Vec2 operator-(const Vec2& o) const { return Vec2(glm::vec2(*this) - glm::vec2(o)); }
+			Vec2 operator*(float s) const { return Vec2(glm::vec2(*this) * s); }
+			Vec2 operator/(float s) const { return Vec2(glm::vec2(*this) / s); }
+			Vec2 operator-() const { return Vec2(-x, -y); }
 
-			bool operator==(const Vec3& other) const { return x == other.x && y == other.y && z == other.z; }
-			bool operator!=(const Vec3& other) const { return !(*this == other); }
+			Vec2& operator+=(const Vec2& o) { *this = *this + o; return *this; }
+			Vec2& operator-=(const Vec2& o) { *this = *this - o; return *this; }
+			Vec2& operator*=(float s) { *this = *this * s; return *this; }
+			Vec2& operator/=(float s) { *this = *this / s; return *this; }
 
-			float& operator[](int index) { return (&x)[index]; }
-			const float& operator[](int index) const { return (&x)[index]; }
+			bool operator==(const Vec2& o) const { return x == o.x && y == o.y; }
+			bool operator!=(const Vec2& o) const { return !(*this == o); }
 
-			float length() const { return sqrtf(x * x + y * y + z * z); }
-			float lengthSquared() const { return x * x + y * y + z * z; }
-			Vec3 normalized() const { float l = length(); return (l > 0.0f) ? Vec3(x / l, y / l, z / l) : Vec3(); }
+			float& operator[](int i) { return (&x)[i]; }
+			const float& operator[](int i) const { return (&x)[i]; }
 
-			static float dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-			static Vec3 cross(const Vec3& a, const Vec3& b)
-			{
-				return Vec3(
-					a.y * b.z - a.z * b.y,
-					a.z * b.x - a.x * b.z,
-					a.x * b.y - a.y * b.x
-				);
-			}
-			static Vec3 lerp(const Vec3& a, const Vec3& b, float t) { return a + (b - a) * t; }
+			float length() const { return glm::length(glm::vec2(*this)); }
+			float lengthSquared() const { return glm::dot(glm::vec2(*this), glm::vec2(*this)); }
+			float distance(const Vec2& o) const { return glm::distance(glm::vec2(*this), glm::vec2(o)); }
+			Vec2 normalized() const { return Vec2(glm::normalize(glm::vec2(*this))); }
+			Vec2 reflect(const Vec2& normal) const { return Vec2(glm::reflect(glm::vec2(*this), glm::vec2(normal))); }
+			Vec2 abs() const { return Vec2(glm::abs(x), glm::abs(y)); }
+			Vec2 clamp(const Vec2& minV, const Vec2& maxV) const { return Vec2(glm::clamp(glm::vec2(*this), glm::vec2(minV), glm::vec2(maxV))); }
+
+			static float dot(const Vec2& a, const Vec2& b) { return glm::dot(glm::vec2(a), glm::vec2(b)); }
+			static Vec2 lerp(const Vec2& a, const Vec2& b, float t) { return Vec2(glm::mix(glm::vec2(a), glm::vec2(b), t)); }
+			static Vec2 min(const Vec2& a, const Vec2& b) { return Vec2(glm::min(glm::vec2(a), glm::vec2(b))); }
+			static Vec2 max(const Vec2& a, const Vec2& b) { return Vec2(glm::max(glm::vec2(a), glm::vec2(b))); }
+			static Vec2 zero() { return Vec2(0.0f, 0.0f); }
+			static Vec2 one() { return Vec2(1.0f, 1.0f); }
 		};
 	}
 }

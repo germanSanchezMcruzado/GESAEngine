@@ -11,3 +11,7 @@ add_library(GESACore STATIC
 target_include_directories(GESACore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
+
+target_link_libraries(GESACore PUBLIC 
+    GESAMath
+)

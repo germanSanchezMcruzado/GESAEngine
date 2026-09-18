@@ -4,22 +4,21 @@
 
 namespace GESA
 {
-	namespace Input
-	{
-		namespace GLFW
-		{
-			IInputProvider* createGLFWInputProvider();
-		}
-	}
-}
+	class Engine;
+	class GLFWManager;  
 
-namespace GESA
-{
-	namespace Rendering
+	namespace GLFW
 	{
-		namespace GLFW
+		class GESAGLFWInterface
 		{
-			IWindowProvider* createGLFWWindowProvider();
-		}
+			public:
+				static GESA::Rendering::IWindowProvider* getWindowProvider();
+				static GESA::Input::IInputProvider* getInputProvider();
+
+			private:
+				static GLFWManager* getInstance();
+
+				friend class GESA::Engine;
+		};
 	}
 }

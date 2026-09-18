@@ -1,11 +1,21 @@
 #pragma once
 #include <string>
+#include <functional>
 #include "ISystem.h"
+#include "GESAMath.h"
 
 namespace GESA
 {
 	namespace Input
 	{
+		using IInputProviderListenerAddedCallback = std::function<void()>;
+		using IInputProviderListenerRemovedCallback = std::function<void()>;
+
+		enum class InputType
+		{
+			BUTTON, AXIS, VEC2
+		};
+		
 		enum class ButtonState
 		{
 			UP, DOWN, JUST_UP, JUST_DOWN
@@ -23,12 +33,6 @@ namespace GESA
 			float state;
 		};
 
-		struct Vec2D
-		{
-			double x;
-			double y;
-		};
-
 		struct InputMapID
 		{
 			std::string aliasName;
@@ -36,24 +40,28 @@ namespace GESA
 			std::string deviceName;
 			std::string inputName;
 			std::string listenerName;  
+			InputType type;
 		};
 
 		template<typename T>
 		struct CachedInput
 		{
 			std::string aliasName;
-			T* inputState;
+			std::vector<const T*> inputState;
 		};
 
 		class IInputProvider : public ISystem
 		{
 			public:
-				virtual ButtonState getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				virtual float getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				virtual Vec2D getVec2State(const std::string& listenerName, const std::string& deviceName,const std::string& inputName) const = 0;
+				virtual const ButtonState& getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
+				virtual const float& getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
+				virtual const Math::Vec2& getVec2State(const std::string& listenerName, const std::string& deviceName,const std::string& inputName) const = 0;
 				
 				virtual void attachExternalListener(void* listener, const std::string& listenerName) {}
 				virtual void removeExternalListener(void* listener) {}
+
+				virtual void setListenerAddedCallback(IInputProviderListenerAddedCallback callback) {};
+				virtual void setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback) {};
 		};
 	}
 }

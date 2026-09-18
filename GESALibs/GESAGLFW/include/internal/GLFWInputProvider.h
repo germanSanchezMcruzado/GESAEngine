@@ -5,7 +5,6 @@
 #include <array>
 
 #include "interfaces/IInputProvider.h"
-
 namespace GESA
 {
 
@@ -24,10 +23,13 @@ namespace GESA
 				void onDestroy() override;
 
 				//InputProvider
-				ButtonState getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
-				float getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
-				Vec2D getVec2State(const std::string& listenerName, const std::string& deviceName,const std::string& inputName) const override;
+				const ButtonState& getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
+				const float& getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
+				const Math::Vec2& getVec2State(const std::string& listenerName, const std::string& deviceName,const std::string& inputName) const override;
 				
+				void setListenerAddedCallback(IInputProviderListenerAddedCallback callback) override;
+				void setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback) override;
+
 				void attachExternalListener(void* listener, const std::string& listenerName) override;
 				void removeExternalListener(void* listener) override;
 
@@ -46,12 +48,15 @@ namespace GESA
 				std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_KEY_LAST + 1>> _keyboardStates;
 
 				//mouse
-				std::unordered_map<GLFWwindow* , Vec2D> _mousePositions;
-				std::unordered_map<GLFWwindow* , Vec2D> _mouseDeltas;
-				std::unordered_map<GLFWwindow* , Vec2D> _mouseScrollAccumulator;
-				std::unordered_map<GLFWwindow* , Vec2D> _mouseScroll;
+				std::unordered_map<GLFWwindow* , Math::Vec2> _mousePositions;
+				std::unordered_map<GLFWwindow* , Math::Vec2> _mouseDeltas;
+				std::unordered_map<GLFWwindow* , Math::Vec2> _mouseScrollAccumulator;
+				std::unordered_map<GLFWwindow* , Math::Vec2> _mouseScroll;
 				std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_MOUSE_BUTTON_LAST + 1>> _mouseButtonStates;
 
+				//Events
+				IInputProviderListenerAddedCallback _addedCallback;
+				IInputProviderListenerRemovedCallback _removedCallback;
 		};
 	}
 
