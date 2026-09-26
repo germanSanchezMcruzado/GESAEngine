@@ -6,12 +6,23 @@ namespace GESA
 {
 	namespace Containers
 	{
+		class IPool
+		{
+			public:
+				virtual ~IPool() = default;
+				virtual void* allocate() = 0;
+				virtual void remove(void* element) = 0;
+				virtual size_t chunkCount() const = 0;
+				virtual size_t activeCount() const = 0;
+		};
+
+
 		/// <summary>
 		/// class that handles the allocation, free and managing of a pool of contiguous objects
 		/// this class does not free items if not specified. The pool works using chuncks of same elements. When one element is destroyed the chunk frees from memory if is not used
 		/// if everything is full, a new chunk is created
 		/// </summary>
-		template <typename T, size_t CHUNK_SIZE> class Pool
+		template <typename T, size_t CHUNK_SIZE> class Pool : public IPool
 		{
 			private:
 
@@ -29,10 +40,16 @@ namespace GESA
 				template <typename... Args>
 				T* insert(Args&&... args);
 
-				void remove(T* element);
+				T* allocateClass();
 
-				size_t chunkCount() const;
-				size_t activeCount() const;
+				void* allocate() override;
+
+				void removeClass(T* element);
+
+				void remove(void* element) override;
+
+				size_t chunkCount() const override;
+				size_t activeCount() const override;
 
 			private:
 
@@ -77,8 +94,57 @@ namespace GESA
 			}
 		}
 
+		template<typename T, size_t CHUNK_SIZE>
+		void* Pool<T, CHUNK_SIZE>::allocate()
+		{
+			return (void*) allocateClass();
+		}
+
+		template<typename T, size_t CHUNK_SIZE>
+		T* Pool<T, CHUNK_SIZE>::allocateClass()
+		{
+			//We check if we have free indices
+			if (_freeIndices.size() > 0)
+			{
+				std::pair<uint32_t, uint32_t> pair = _freeIndices[_freeIndices.size() - 1];
+				//we allocate the element memory
+				T* obj = reinterpret_cast<T*>(_chunks[pair.first]->data + (pair.second * sizeof(T)));
+				_chunks[pair.first]->active[pair.second] = true;
+
+				//we remove the free index
+				_freeIndices.pop_back();
+
+				return obj;
+			}
+			else
+			{
+				//there is no free chunk, create one and allocate the free indices
+				uint32_t chunkIndex = _chunks.size();
+				_chunks.push_back(new Chunk());
+				//insert all free indices except the first
+				for (int i = 1; i < CHUNK_SIZE; i++)
+				{
+					_freeIndices.push_back(std::pair<uint32_t,uint32_t>(chunkIndex,i));
+				}
+
+				//create in slot 0 the obj
+				T* obj = reinterpret_cast<T*>(_chunks[chunkIndex]->data);
+				_chunks[chunkIndex]->active[0] = true;
+
+				return obj;
+			}
+
+			return nullptr;
+		}
+
 		template <typename T, size_t CHUNK_SIZE>
-		void Pool<T, CHUNK_SIZE>::remove(T* obj)
+		void Pool<T, CHUNK_SIZE>::remove(void* obj)
+		{
+			removeClass(static_cast<T*>(obj));
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
+		void Pool<T, CHUNK_SIZE>::removeClass(T* obj)
 		{
 			for (uint32_t i = 0; i < _chunks.size(); i++)
 			{

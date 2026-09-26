@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_subdirectory(GESALibs/GESAMath)
 add_subdirectory(GESALibs/GESACore)
 add_subdirectory(GESALibs/GESAIOS)
+add_subdirectory(GESALibs/GESAResource)
 add_subdirectory(GESALibs/GESAGLFW)    
 
 add_subdirectory(GESAEngine) 

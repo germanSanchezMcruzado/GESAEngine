@@ -13,6 +13,7 @@ namespace GESA
         /// <summary>
         /// Class that handles the file loading and writing, also async.
         /// Has mounted paths to substitute the paths with the expressions
+        /// //paths aliases MUST follow ALIAS_NAME://
         /// </summary>
         class FileManager : public IFileSystem
         {

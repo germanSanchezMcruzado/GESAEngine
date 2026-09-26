@@ -16,7 +16,8 @@ target_link_libraries(GESAEngine PUBLIC
     GESACore
     GESAMath
     GESAIOS
+    GESAResource
     GESAGLFW
 )
 
-target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess)
+target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess GESAResource_EngineAccess)
