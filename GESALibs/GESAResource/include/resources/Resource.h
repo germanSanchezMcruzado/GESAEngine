@@ -1,9 +1,11 @@
 // Resource.h
 #pragma once
-#include "interfaces/IResourceSystem.h"
+#include "interfaces/IResource.h"
 
 namespace GESA
 {
+    class Engine;
+
     namespace Resource
     {
 
@@ -23,6 +25,8 @@ namespace GESA
 
                 template<typename T>
                 friend class ResourceRef;
+
+                friend class GESA::Engine;
 
                 std::string _path;
                 std::string _name;

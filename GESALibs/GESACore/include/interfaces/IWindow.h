@@ -1,11 +1,21 @@
 #pragma once
 #include <string>
+
 #include "ISystem.h"
+#include "NameFactory.h"
 
 namespace GESA
 {
 	namespace Rendering
 	{
+		struct WindowConfig
+		{
+			std::string name;
+			int width;
+			int height;
+			std::string title;
+		};
+
 		// Interface that serves to define the main functions of windows
 		class IWindow
 		{
@@ -17,13 +27,22 @@ namespace GESA
 		};
 
 		// Class that manages and provides windows for the engine. These windows will be used for different classes and purposes
-		class IWindowProvider : public ISystem
+		class IWindowSystem : public ISystem
 		{
 			public:
-				virtual IWindow* createWindow(const std::string& name, int width, int height, const std::string& title) = 0;
+				virtual IWindow* createWindow(const WindowConfig& config) = 0;
 				virtual void removeWindow(const std::string& name) = 0;
 				virtual IWindow* getWindow(const std::string& name) const = 0;
 				virtual size_t  getNumberOfWindows() const = 0;
 		};
+
+		#define REGISTER_WINDOW_SYSTEM(ClassName, name) \
+			static inline bool _regWindow_##ClassName = []() { \
+				GESA::NameFactory<GESA::Rendering::IWindowSystem>::registerType(name, []() { \
+					return new ClassName(); \
+				}); \
+				return true; \
+			}();
+
 	}
 }

@@ -1,8 +1,7 @@
 #pragma once
-#include <string>
-#include <functional>
 #include "ISystem.h"
 #include "GESAMath.h"
+#include "NameFactory.h"
 
 namespace GESA
 {
@@ -13,7 +12,7 @@ namespace GESA
 
 		enum class InputType
 		{
-			BUTTON, AXIS, VEC2
+			BUTTON, AXIS, VEC2,NONE
 		};
 		
 		enum class ButtonState
@@ -63,5 +62,36 @@ namespace GESA
 				virtual void setListenerAddedCallback(IInputProviderListenerAddedCallback callback) {};
 				virtual void setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback) {};
 		};
+
+		class IInputSystem : public ISystem
+		{
+			public:
+
+				virtual void registerProvider(const std::string& name, IInputProvider* provider) = 0;
+				virtual void unregisterProvider(const std::string& name) = 0;
+
+				virtual IInputProvider* getProvider(const std::string& name) const = 0;
+
+				virtual void registerAlias(const InputMapID& mapId) = 0;
+
+				virtual const ButtonState& getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
+				virtual const float& getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
+				virtual const Math::Vec2& getVec2State(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
+
+				virtual ButtonState getButtonByAlias(const std::string& aliasName) = 0;
+				virtual float getAxisByAlias(const std::string& aliasName) = 0;
+				virtual Math::Vec2 getVec2ByAlias(const std::string& aliasName) = 0;
+
+				virtual InputType stringToInputType(const std::string& name) = 0;
+		};
+
+		#define REGISTER_INPUT_PROVIDER(ClassName, name) \
+			static inline bool _regInput_##ClassName = []() { \
+				GESA::NameFactory<GESA::Input::IInputProvider>::registerType(name, []() { \
+					return new ClassName(); \
+				}); \
+				return true; \
+			}();
+
 	}
 }

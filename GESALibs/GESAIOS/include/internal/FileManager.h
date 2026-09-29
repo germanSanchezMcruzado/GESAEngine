@@ -1,11 +1,14 @@
 #pragma once
-#include "interfaces/IFileSystem.h"
 #include <unordered_map>
 #include <vector>
 #include <fstream>
 
+#include "interfaces/IFile.h"
+
 namespace GESA
 {
+    class Engine;
+
     namespace File
     {
         using file = std::fstream;
@@ -20,7 +23,7 @@ namespace GESA
             public:
 
                 void onInit() override;       //sets up the system
-                void onUpdate(float dt) override; // update internal state each frame
+                void onUpdate() override; // update internal state each frame
                 void onDestroy() override;    // release resources 
 
                 void mount(const std::string& alias, const std::string& realPath) override;
@@ -34,6 +37,8 @@ namespace GESA
                 bool exists(const std::string& path) const override;
 
             private:
+
+                friend class GESA::Engine;
 
                 FileManager() = default;
                 ~FileManager() = default;

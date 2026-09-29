@@ -1,5 +1,6 @@
 #pragma once
-#include "interfaces/IResourceSystem.h"
+#include "interfaces/IResource.h"
+#include "interfaces/Log.h"
 
 namespace GESA
 {
@@ -70,6 +71,8 @@ namespace GESA
 			if (_resourceSystem == nullptr) return;
 
 			_resourceSystem->addResourceLoader(typeid(T), extension, loader);
+
+			GESA_VERBOSE("REGISTERING RESOURCE LOADER WITH EXTENSION " + extension + " TYPE " + std::string(typeid(T).name()));
 		}
 
 		template<typename T>
@@ -78,6 +81,8 @@ namespace GESA
 			if (_resourceSystem == nullptr) return;
 
 			_resourceSystem->removeResourceLoader(typeid(T), extension);
+
+			GESA_VERBOSE("REMOVING RESOURCE LOADER WITH EXTENSION " + extension + " TYPE " + std::string(typeid(T).name()));
 		}
 
 		template<typename T>
@@ -86,6 +91,8 @@ namespace GESA
 			if (_resourceSystem == nullptr) return;
 
 			_resourceSystem->addResourcePool(typeid(T), pool);
+
+			GESA_VERBOSE("REGISTERING RESOURCE POOL WITH TYPE " + std::string(typeid(T).name()));
 		}
 
 		template<typename T>
@@ -94,6 +101,8 @@ namespace GESA
 			if (_resourceSystem == nullptr) return;
 
 			_resourceSystem->removeResourcePool(typeid(T));
+
+			GESA_VERBOSE("REMOVING RESOURCE POOL WITH TYPE " + std::string(typeid(T).name()));
 		}
 
 	}

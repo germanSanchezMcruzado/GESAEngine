@@ -1,5 +1,5 @@
 #include "GLFWInputProvider.h"
-
+#include "events/WindowEvents.h"
 
 namespace GESA
 {
@@ -12,15 +12,22 @@ namespace GESA
 
 		GLFWInputProvider::~GLFWInputProvider()
 		{
-			onDestroy();
+
 		}
 
 		void GLFWInputProvider::onInit()
 		{
+			_windowCreatedSub = Event::EventBus::subscribe<Event::WindowCreateEvent>([this](const Event::WindowCreateEvent& e) {
+				attachExternalListener(e.handle, e.name);
+			});
+
+			_windowRemovedSub = Event::EventBus::subscribe<Event::WindowRemovedEvent>([this](const Event::WindowRemovedEvent& e) {
+				removeExternalListener(e.handle);
+			});
 
 		}
 
-		void GLFWInputProvider::onUpdate(float dt)
+		void GLFWInputProvider::onUpdate()
 		{
 
 			for (std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_KEY_LAST + 1>>::iterator it = _keyboardStates.begin(); it != _keyboardStates.end(); ++it)
@@ -99,6 +106,14 @@ namespace GESA
 			_nameToWindowMap.clear();
 			_windowToNameMap.clear();
 			_mouseButtonStates.clear();
+
+			_mousePositions.clear();
+			_mouseDeltas.clear();
+			_mouseScroll.clear();
+			_mouseScrollAccumulator.clear();
+
+			Event::EventBus::unsubscribe<Event::WindowCreateEvent>(_windowCreatedSub);
+			Event::EventBus::unsubscribe<Event::WindowRemovedEvent>(_windowRemovedSub);
 		}
 
 		void GLFWInputProvider::attachExternalListener(void* listener, const std::string& listenerName)
@@ -144,6 +159,11 @@ namespace GESA
 			_keyboardStates.erase(window);
 			_nameToWindowMap.erase(_windowToNameMap.find(window)->second);
 			_windowToNameMap.erase(window);
+			_mouseButtonStates.erase(window); 
+			_mousePositions.erase(window);  
+			_mouseDeltas.erase(window); 
+			_mouseScroll.erase(window);  
+			_mouseScrollAccumulator.erase(window); 
 
 			if (_removedCallback) _removedCallback();
 		}

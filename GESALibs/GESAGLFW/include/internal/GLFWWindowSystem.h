@@ -3,7 +3,7 @@
 #include <vector>
 #include <string>
 
-#include "interfaces/IWindowProvider.h"
+#include "interfaces/IWindow.h"
 
 namespace GESA
 {
@@ -40,28 +40,31 @@ namespace GESA
 		};
 
 		// Class that manages glfw windows and events
-		class GLFWWindowProvider : public IWindowProvider
+		class GLFWWindowSystem : public IWindowSystem
 		{
 			public:
-				GLFWWindowProvider();
-				~GLFWWindowProvider();
+				GLFWWindowSystem();
+				~GLFWWindowSystem();
 
 				bool getError() const { return _error; }
 
 				// System
 				void onInit() override;
-				void onUpdate(float dt) override;
+				void onUpdate() override;
 				void onDestroy() override;
 
 				// Window provider
-				IWindow* createWindow(const std::string& name, int width, int height, const std::string& title) override;
+				IWindow* createWindow(const WindowConfig& config) override;
 				void removeWindow(const std::string& name) override;
 				IWindow* getWindow(const std::string& name) const override;
 				size_t  getNumberOfWindows() const override;
 
 			private:
+
 				bool _error = false;
 				std::vector<GESAGLFWWindow*> _windows;
 		};
+		
+		REGISTER_WINDOW_SYSTEM(GLFWWindowSystem,"glfw")
 	}
 }

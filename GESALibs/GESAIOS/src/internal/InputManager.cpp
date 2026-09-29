@@ -1,28 +1,38 @@
 #include "InputManager.h"
+#include "interfaces/Log.h"
+
 namespace GESA
 {
 	namespace Input
 	{
 		void InputManager::onInit()
 		{
+			GESA_VERBOSE("InputManager initializing " + std::to_string(_inputProviders.size()) + " providers");
+
 			for (std::unordered_map<std::string, IInputProvider*>::iterator it = _inputProviders.begin(); it != _inputProviders.end(); ++it)
 			{
+				GESA_VERBOSE("Initializing input provider: " + it->first);
 				it->second->onInit();
 			}
+
+			GESA_VERBOSE("InputManager initialized");
 		}
 
-		void InputManager::onUpdate(float dt)
+		void InputManager::onUpdate()
 		{
 			for (std::unordered_map<std::string, IInputProvider*>::iterator it = _inputProviders.begin(); it != _inputProviders.end(); ++it)
 			{
-				it->second->onUpdate(dt);
+				it->second->onUpdate();
 			}
 		}
 
 		void InputManager::onDestroy()
 		{
+			GESA_VERBOSE("InputManager shutting down");
+
 			for (std::unordered_map<std::string, IInputProvider*>::iterator it = _inputProviders.begin(); it != _inputProviders.end(); ++it)
 			{
+				GESA_VERBOSE("Destroying input provider: " + it->first);
 				it->second->onDestroy();
 			}
 
@@ -33,24 +43,30 @@ namespace GESA
 			_buttonCache.clear();
 			_axisCache.clear();
 			_vec2Cache.clear();
+
+			GESA_VERBOSE("InputManager destroyed");
 		}
 
 		void InputManager::registerProvider(const std::string& name, IInputProvider* provider)
 		{
+			GESA_VERBOSE("Registering input provider: " + name);
 			_inputProviders[name] = provider;
 			invalidateCachesForProvider(name);
 
 			provider->setListenerAddedCallback([this, name]() {
+				GESA_VERBOSE("Listener added on provider: " + name + ", invalidating caches");
 				this->invalidateCachesForProvider(name);
 			});
 
 			provider->setListenerRemovedCallback([this, name]() {
+				GESA_VERBOSE("Listener removed on provider: " + name + ", invalidating caches");
 				this->invalidateCachesForProvider(name);
 			});
 		}
 
 		void InputManager::unregisterProvider(const std::string& name)
 		{
+			GESA_VERBOSE("Unregistering input provider: " + name);
 			_inputProviders.erase(name);
 			invalidateCachesForProvider(name);
 		}
@@ -60,6 +76,7 @@ namespace GESA
 			std::unordered_map<std::string, IInputProvider*>::const_iterator it = _inputProviders.find(name);
 			if (it == _inputProviders.end())
 			{
+				GESA_VERBOSE("Input provider not found: " + name);
 				return nullptr;
 			}
 			return it->second;
@@ -67,6 +84,8 @@ namespace GESA
 
 		void InputManager::invalidateCachesForProvider(const std::string& providerName)
 		{
+			GESA_VERBOSE("Invalidating caches for provider: " + providerName);
+
 			for (std::unordered_map<std::string, std::vector<InputMapID>>::const_iterator it = _buttonBindings.begin(); it != _buttonBindings.end(); ++it)
 			{
 				for (std::vector<InputMapID>::const_iterator mapIt = it->second.begin(); mapIt != it->second.end(); ++mapIt)
@@ -106,6 +125,8 @@ namespace GESA
 
 		void InputManager::registerAlias(const InputMapID& mapId)
 		{
+			GESA_VERBOSE("Registering alias: " + mapId.aliasName + " (provider: " + mapId.providerName + ", device: " + mapId.deviceName + ", input: " + mapId.inputName + ")");
+
 			switch (mapId.type)
 			{
 				case InputType::BUTTON:
@@ -122,6 +143,7 @@ namespace GESA
 					break;
 			}
 		}
+
 		const ButtonState& InputManager::getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
 		{
 			static ButtonState defaultState = ButtonState::UP;
@@ -134,6 +156,7 @@ namespace GESA
 
 			return provider->getButtonState(listenerName, deviceName, inputName);
 		}
+
 		const float& InputManager::getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
 		{
 			static float defaultAxis = 0.0f;
@@ -146,6 +169,7 @@ namespace GESA
 
 			return provider->getAxisState(listenerName, deviceName, inputName);
 		}
+
 		const Math::Vec2& InputManager::getVec2State(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
 		{
 			static Math::Vec2 defaultVec2 = Math::Vec2::zero();
@@ -161,6 +185,8 @@ namespace GESA
 
 		void InputManager::buildButtonCache(const std::string& aliasName)
 		{
+			GESA_VERBOSE("Building button cache for alias: " + aliasName);
+
 			const std::vector<InputMapID>& maps = _buttonBindings.at(aliasName);
 			CachedInput<ButtonState> cached;
 			cached.aliasName = aliasName;
@@ -186,10 +212,14 @@ namespace GESA
 				}
 			}
 			_buttonCache[aliasName] = cached;
+
+			GESA_VERBOSE("Button cache built for alias: " + aliasName + " (" + std::to_string(cached.inputState.size()) + " states)");
 		}
 
 		void InputManager::buildAxisCache(const std::string& aliasName)
 		{
+			GESA_VERBOSE("Building axis cache for alias: " + aliasName);
+
 			const std::vector<InputMapID>& maps = _axisBindings.at(aliasName);
 			CachedInput<float> cached;
 			cached.aliasName = aliasName;
@@ -216,10 +246,14 @@ namespace GESA
 			}
 
 			_axisCache[aliasName] = cached;
+
+			GESA_VERBOSE("Axis cache built for alias: " + aliasName + " (" + std::to_string(cached.inputState.size()) + " states)");
 		}
 
 		void InputManager::buildVec2Cache(const std::string& aliasName)
 		{
+			GESA_VERBOSE("Building vec2 cache for alias: " + aliasName);
+
 			const std::vector<InputMapID>& maps = _vec2Bindings.at(aliasName);
 			CachedInput<Math::Vec2> cached;
 			cached.aliasName = aliasName;
@@ -246,6 +280,8 @@ namespace GESA
 			}
 
 			_vec2Cache[aliasName] = cached;
+
+			GESA_VERBOSE("Vec2 cache built for alias: " + aliasName + " (" + std::to_string(cached.inputState.size()) + " states)");
 		}
 
 		ButtonState InputManager::getButtonByAlias(const std::string& aliasName)
@@ -314,5 +350,13 @@ namespace GESA
 
 			return result;
 		}
+
+		InputType InputManager::stringToInputType(const std::string& name)
+		{
+			if (name == "vec2") return InputType::VEC2;
+			if (name == "button") return InputType::BUTTON;
+			if (name == "axis") return InputType::AXIS;
+			return InputType::NONE;
+		};
 	}
 }

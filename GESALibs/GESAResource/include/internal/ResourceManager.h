@@ -1,7 +1,7 @@
 #pragma once
 #include <unordered_map>
 
-#include "interfaces/IResourceSystem.h"
+#include "interfaces/IResource.h"
 #include "containers/Pool.h"
 
 namespace GESA
@@ -16,7 +16,7 @@ namespace GESA
 
 				//ISystem
 				void onInit() override;       //sets up the system
-				void onUpdate(float dt) override; // update internal state each frame
+				void onUpdate() override; // update internal state each frame
 				void onDestroy() override;    // release resources 
 
 				//IResourceSystem

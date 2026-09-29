@@ -5,11 +5,16 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_library(GESAEngine STATIC
-    src/test.cpp
+    src/internal/Engine.cpp
+    src/interface/GESA.cpp
 )
 
 target_include_directories(GESAEngine PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/interface
+)
+
+target_include_directories(GESAEngine PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/internal
 )
 
 target_link_libraries(GESAEngine PUBLIC
@@ -20,4 +25,4 @@ target_link_libraries(GESAEngine PUBLIC
     GESAGLFW
 )
 
-target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess GESAResource_EngineAccess)
+target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess GESAResource_EngineAccess GESAGLFW_EngineAccess)

@@ -3,7 +3,7 @@
 namespace GESA
 {
 	namespace Resource
-	{
+	{	 
 		JSON::JSON()
 		{
 		

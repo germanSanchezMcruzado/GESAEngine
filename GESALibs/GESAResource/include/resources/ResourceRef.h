@@ -1,6 +1,7 @@
 #pragma once
 #include "Resource.h"
 #include "Resources.h"
+
 namespace GESA
 {
     namespace Resource

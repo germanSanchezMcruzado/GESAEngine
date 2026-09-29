@@ -13,7 +13,6 @@ add_library(GESAResource
     src/resources/Resource.cpp
     src/resources/JSON.cpp
     src/loaders/JSONLoader.cpp
-    include/interface/RegisterList.h
 )
 
 add_library(GESAResource_EngineAccess INTERFACE)

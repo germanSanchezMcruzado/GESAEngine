@@ -1,6 +1,5 @@
 #pragma once
 #include "Resource.h"
-#include "RegisterList.h"
 #include "containers/Pool.h"
 #include "Resources.h"
 
@@ -22,8 +21,8 @@ namespace GESA
 				nlohmann::json data;
 
 		};
-		
-		REGISTER_RESOURCE_POOL(JSON,16)
+
+		REGISTER_RESOURCE_POOL(JSON, 16)
 
 	}
 }

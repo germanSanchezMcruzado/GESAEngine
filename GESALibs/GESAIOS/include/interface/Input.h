@@ -9,7 +9,7 @@ namespace GESA
 
 	namespace Input
 	{
-		class InputManager;
+		class IInputSystem;
 
 		class Input
 		{
@@ -23,7 +23,7 @@ namespace GESA
 				static Math::Vec2 getVec2(const std::string& alias);
 
 			private:
-				static void setInstance(InputManager* manager);
+				static void setInstance(IInputSystem* system);
 
 				friend class GESA::Engine;
 		};

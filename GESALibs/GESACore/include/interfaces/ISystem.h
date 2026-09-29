@@ -9,7 +9,7 @@ namespace GESA
             virtual ~ISystem() = default;
 
             virtual void onInit() = 0;       //sets up the system
-            virtual void onUpdate(float dt) = 0; // update internal state each frame
+            virtual void onUpdate() = 0; // update internal state each frame
             virtual void onDestroy() = 0;    // release resources 
     };
 }

@@ -1,4 +1,5 @@
 #include "FileManager.h"
+#include "interfaces/Log.h"
 
 namespace GESA
 {
@@ -6,33 +7,40 @@ namespace GESA
     {
         void FileManager::onInit()
         {
-        
+            GESA_VERBOSE("FileManager initialized");
         }
 
         void FileManager::onDestroy()
         {
+            GESA_VERBOSE("FileManager shutting down, closing " + std::to_string(_openFiles.size()) + " open files");
+
             //close all files
             for (std::pair<const uint64_t, OpenFile>& pair : _openFiles)
             {
+                GESA_VERBOSE("Closing file: " + pair.second.path + " (handle: " + std::to_string(pair.first) + ")");
                 pair.second.stream.close(); // do not call close(handle) as it produces undefined behaviour
             }
                 
             _openFiles.clear();
             _mountedPaths.clear();
+
+            GESA_VERBOSE("FileManager destroyed");
         }
 
-        void FileManager::onUpdate(float dt)
+        void FileManager::onUpdate()
         {
             
         }
 
         void FileManager::mount(const std::string& alias, const std::string& realPath)
         {
+            GESA_VERBOSE("Mounting path: " + alias + " -> " + realPath);
             _mountedPaths[alias] = realPath;
         }
 
         void FileManager::unmount(const std::string& alias)
         {
+            GESA_VERBOSE("Unmounting path: " + alias);
             _mountedPaths.erase(alias);
         }
 
@@ -45,19 +53,20 @@ namespace GESA
 
                 if (path.compare(0, prefix.size(), prefix) == 0)
                 {
+                    std::string original = path;
                     path = pair.second + "/" + path.substr(prefix.size());
+                    GESA_VERBOSE("Resolved path: " + original + " -> " + path);
                     return;
                 }
             }
+
+            GESA_WARNING("Could not resolve path: " + path + " (no matching mount found)");
         }
 
-        /// <summary>
-        /// Opens a file with the specified mode. If forceCreate is true, creates the file if it doesn't exist
-        /// and truncates it if it exists (except in APPEND mode). If forceCreate is false, fails if the file doesn't exist.
-        /// Returns a FileHandle with id 0 if the file could not be opened or is already open.
-        /// </summary>
         FileHandle FileManager::open(const std::string& path, FileMode mode, bool forceCreate)
         {
+            GESA_VERBOSE("Opening file: " + path + " (mode: " + std::to_string(static_cast<int>(mode)) + ", forceCreate: " + (forceCreate ? "true" : "false") + ")");
+
             //first we need to resolve the path in the mount system
             std::string resolvedPath = path;
             resolvePath(resolvedPath);
@@ -66,7 +75,10 @@ namespace GESA
             for (std::pair<const uint64_t, OpenFile>& pair : _openFiles)
             {
                 if (pair.second.path == resolvedPath)
+                {
+                    GESA_WARNING("File already open: " + resolvedPath);
                     return { 0 }; //already open
+                }
             }
 
             std::ios::openmode flags = std::ios::binary;
@@ -90,30 +102,46 @@ namespace GESA
             if (!exists(resolvedPath))
             {
                 if (!forceCreate)
+                {
+                    GESA_ERROR("File does not exist and forceCreate is false: " + resolvedPath);
                     return { 0 }; //file does not exist and we are not forcing creation
+                }
 
+                GESA_VERBOSE("File does not exist, creating: " + resolvedPath);
                 //forceCreate is true, the file will be created when opened with ios::out
             }
             else if (forceCreate && mode != FileMode::APPEND)
             {
+                GESA_VERBOSE("File exists, truncating: " + resolvedPath);
                 //file exists, forceCreate is true and mode is not append, truncate the file
                 flags |= std::ios::trunc;
             }
 
             file f(resolvedPath, flags);
 
-            if (!f.is_open()) return { 0 }; //could not open the file
+            if (!f.is_open())
+            {
+                GESA_ERROR("Failed to open file: " + resolvedPath);
+                return { 0 }; //could not open the file
+            }
 
             _nextId++;
             _openFiles[_nextId] = { resolvedPath, std::move(f), mode };
+
+            GESA_VERBOSE("File opened successfully: " + resolvedPath + " (handle: " + std::to_string(_nextId) + ")");
             return { _nextId };
         }
 
         void FileManager::close(FileHandle handle)
         {
             std::unordered_map<uint64_t, OpenFile>::iterator it = _openFiles.find(handle.id);
-            if (it == _openFiles.end()) return;
+            if (it == _openFiles.end())
+            {
+                GESA_WARNING("Trying to close invalid handle: " + std::to_string(handle.id));
+                return;
+            }
 
+            GESA_VERBOSE("Closing file: " + it->second.path + " (handle: " + std::to_string(handle.id) + ")");
             it->second.stream.close();
             _openFiles.erase(it);
         }
@@ -129,6 +157,7 @@ namespace GESA
             {
                 result.status = FileStatus::NOT_FOUND;
                 result.errorMessage = "FILE NOT OPENED, OR IT DOES NOT EXIST!";
+                GESA_ERROR("Read failed, invalid handle: " + std::to_string(handle.id));
                 return result;
             }
 
@@ -137,6 +166,7 @@ namespace GESA
             {
                 result.status = FileStatus::FAILED;
                 result.errorMessage = "FILE NOT OPENED FOR READING!";
+                GESA_ERROR("Read failed, file not opened for reading: " + it->second.path);
                 return result;
             }
 
@@ -146,6 +176,7 @@ namespace GESA
             {
                 result.status = FileStatus::NOT_FOUND;
                 result.errorMessage = "FILE NOT OPENED, OR IT DOES NOT EXIST!";
+                GESA_ERROR("Read failed, file not open: " + it->second.path);
                 return result;
             }
 
@@ -162,10 +193,12 @@ namespace GESA
             {
                 result.status = FileStatus::FAILED;
                 result.errorMessage = "FILE READ ERROR!";
+                GESA_ERROR("Read error on file: " + it->second.path);
                 return result;
             }
 
             result.status = FileStatus::SUCCESS;
+            GESA_VERBOSE("Read " + std::to_string(size) + " bytes from: " + it->second.path);
             return result;
         }
 
@@ -181,6 +214,7 @@ namespace GESA
             {
                 result.status = FileStatus::NOT_FOUND;
                 result.errorMessage = "FILE NOT OPENED, OR IT DOES NOT EXIST!";
+                GESA_ERROR("Write failed, invalid handle: " + std::to_string(handle.id));
                 return result;
             }
 
@@ -189,6 +223,7 @@ namespace GESA
             {
                 result.status = FileStatus::FAILED;
                 result.errorMessage = "FILE NOT OPENED FOR WRITING!";
+                GESA_ERROR("Write failed, file not opened for writing: " + it->second.path);
                 return result;
             }
 
@@ -199,12 +234,14 @@ namespace GESA
             {
                 result.status = FileStatus::FAILED;
                 result.errorMessage = "FILE WRITE ERROR!";
+                GESA_ERROR("Write error on file: " + it->second.path);
                 return result;
             }
 
             result.bytesWritten = data.size();
             result.status = FileStatus::SUCCESS;
 
+            GESA_VERBOSE("Wrote " + std::to_string(data.size()) + " bytes to: " + it->second.path);
             return result;
         }
 

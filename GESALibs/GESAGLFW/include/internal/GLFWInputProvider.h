@@ -4,7 +4,9 @@
 #include <string>
 #include <array>
 
-#include "interfaces/IInputProvider.h"
+#include "interfaces/IInput.h"
+#include "interfaces/EventBus.h"
+
 namespace GESA
 {
 
@@ -19,7 +21,7 @@ namespace GESA
 
 				// System
 				void onInit() override;
-				void onUpdate(float dt) override;
+				void onUpdate() override;
 				void onDestroy() override;
 
 				//InputProvider
@@ -57,7 +59,12 @@ namespace GESA
 				//Events
 				IInputProviderListenerAddedCallback _addedCallback;
 				IInputProviderListenerRemovedCallback _removedCallback;
+
+				Event::EventBus::SubscriptionID _windowCreatedSub;
+				Event::EventBus::SubscriptionID _windowRemovedSub;
 		};
+
+		REGISTER_INPUT_PROVIDER(GLFWInputProvider, "glfw");
 	}
 
 }

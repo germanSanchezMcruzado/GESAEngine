@@ -2,35 +2,53 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
-#include "interfaces/IInputProvider.h"
+#include "interfaces/IInput.h"
 
 namespace GESA
 {
+	class Engine;
+
 	namespace Input
 	{
-		class InputManager : public ISystem
+		/// <summary>
+		/// Class that handles and caches inputs from input providers. 
+		/// IMPORTANT:
+		/// Inputs maps cannot collide in the same class type
+		/// you can only search all or 1 for each alias.
+		/// </summary>
+		class InputManager : public IInputSystem
 		{
 			public:
+
+				//ISystem
 				void onInit() override;
-				void onUpdate(float dt) override;
+				void onUpdate() override;
 				void onDestroy() override;
 
-				void registerProvider(const std::string& name, IInputProvider* provider);
-				void unregisterProvider(const std::string& name);
+				//IInputSystem
+				void registerProvider(const std::string& name, IInputProvider* provider) override;
+				void unregisterProvider(const std::string& name) override;
 
-				IInputProvider* getProvider(const std::string& name) const;
+				IInputProvider* getProvider(const std::string& name) const override;
 
-				void registerAlias(const InputMapID& mapId);
+				void registerAlias(const InputMapID& mapId) override;
 
-				const ButtonState& getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const;
-				const float& getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const;
-				const Math::Vec2& getVec2State(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const;
+				const ButtonState& getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
+				const float& getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
+				const Math::Vec2& getVec2State(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
+				
+				ButtonState getButtonByAlias(const std::string& aliasName) override;
 
-				ButtonState getButtonByAlias(const std::string& aliasName);
-				float getAxisByAlias(const std::string& aliasName);
-				Math::Vec2 getVec2ByAlias(const std::string& aliasName);
+				float getAxisByAlias(const std::string& aliasName) override;
+
+				Math::Vec2 getVec2ByAlias(const std::string& aliasName) override;
+
+				InputType stringToInputType(const std::string& name) override;
 
 			private:
+
+				friend class GESA::Engine;
+
 				InputManager() = default;
 				~InputManager() = default;
 				InputManager(const InputManager&) = delete;

@@ -5,9 +5,9 @@ namespace GESA
 {
 	namespace Input
 	{
-		static InputManager* s_instance = nullptr;
+		static IInputSystem* s_instance = nullptr;
 
-		void Input::setInstance(InputManager* manager)
+		void Input::setInstance(IInputSystem* manager)
 		{
 			s_instance = manager;
 		}

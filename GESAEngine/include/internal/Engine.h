@@ -1,0 +1,46 @@
+#pragma once
+#include "interfaces/ISystem.h"
+#include "interfaces/IWindow.h"
+#include <string>
+#include <vector>
+
+namespace GESA
+{
+	namespace Resource
+	{
+		class IResourceSystem;
+	}
+
+	namespace Input
+	{
+		class IInputSystem;
+	}
+
+	namespace File
+	{
+		class IFileSystem;
+	}
+
+	class Engine : public ISystem
+	{
+		public:
+
+			Engine();
+			~Engine() = default;
+
+			bool configure(const std::string& configPath);
+
+			void onInit() override;
+			void onUpdate() override;
+			void onDestroy() override;
+
+		private:
+
+			Rendering::IWindowSystem* _windowSystem = nullptr;
+			Input::IInputSystem* _inputSystem = nullptr;
+			Resource::IResourceSystem* _resourceSystem = nullptr;
+			File::IFileSystem* _fileSystem = nullptr;
+
+			std::vector<Rendering::WindowConfig> _pendingWindows;
+	};
+}

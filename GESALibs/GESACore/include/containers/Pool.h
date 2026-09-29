@@ -12,6 +12,8 @@ namespace GESA
 				virtual ~IPool() = default;
 				virtual void* allocate() = 0;
 				virtual void remove(void* element) = 0;
+				virtual void markActive(void* element) = 0;
+				virtual void free(void* element) = 0;
 				virtual size_t chunkCount() const = 0;
 				virtual size_t activeCount() const = 0;
 		};
@@ -21,6 +23,8 @@ namespace GESA
 		/// class that handles the allocation, free and managing of a pool of contiguous objects
 		/// this class does not free items if not specified. The pool works using chuncks of same elements. When one element is destroyed the chunk frees from memory if is not used
 		/// if everything is full, a new chunk is created
+		/// IMPORTANT: allocation of object does not create it, you must create it and set it active, otherwise, destructor wont be called. This is to prevent
+		/// memory corruption and undefined behaviour
 		/// </summary>
 		template <typename T, size_t CHUNK_SIZE> class Pool : public IPool
 		{
@@ -48,12 +52,22 @@ namespace GESA
 
 				void remove(void* element) override;
 
+				void markActiveClass(T* element);
+
+				void markActive(void* element) override;
+
+				void freeClass(T* element);
+
+				void free(void* element) override;
+
 				size_t chunkCount() const override;
 				size_t activeCount() const override;
 
 			private:
 
 				void emptyChunk(Chunk* c);
+
+				bool findSlot(T* element, std::pair<uint32_t, uint32_t>& pair) const;
 
 				std::vector<Chunk*> _chunks;
 				std::vector<std::pair<uint32_t,uint32_t>> _freeIndices;
@@ -109,7 +123,6 @@ namespace GESA
 				std::pair<uint32_t, uint32_t> pair = _freeIndices[_freeIndices.size() - 1];
 				//we allocate the element memory
 				T* obj = reinterpret_cast<T*>(_chunks[pair.first]->data + (pair.second * sizeof(T)));
-				_chunks[pair.first]->active[pair.second] = true;
 
 				//we remove the free index
 				_freeIndices.pop_back();
@@ -129,12 +142,40 @@ namespace GESA
 
 				//create in slot 0 the obj
 				T* obj = reinterpret_cast<T*>(_chunks[chunkIndex]->data);
-				_chunks[chunkIndex]->active[0] = true;
 
 				return obj;
 			}
 
 			return nullptr;
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
+		void Pool<T, CHUNK_SIZE>::markActive(void* obj)
+		{
+			markActiveClass(static_cast<T*>(obj));
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
+		void Pool<T, CHUNK_SIZE>::markActiveClass(T* element)
+		{
+			std::pair<uint32_t, uint32_t> slot;
+			if (!findSlot(element, slot)) return;
+			_chunks[slot.first]->active[slot.second] = true;
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
+		void Pool<T, CHUNK_SIZE>::free(void* obj)
+		{
+			freeClass(static_cast<T*>(obj));
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
+		void Pool<T, CHUNK_SIZE>::freeClass(T* element)
+		{
+			std::pair<uint32_t, uint32_t> slot;
+			if (!findSlot(element, slot)) return;
+			_chunks[slot.first]->active[slot.second] = false;
+			_freeIndices.push_back(slot);
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -144,55 +185,39 @@ namespace GESA
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
-		void Pool<T, CHUNK_SIZE>::removeClass(T* obj)
+		void Pool<T, CHUNK_SIZE>::removeClass(T* element)
 		{
-			for (uint32_t i = 0; i < _chunks.size(); i++)
+			std::pair<uint32_t, uint32_t> slot;
+			if (!findSlot(element, slot)) return;
+
+			element->~T();
+			_chunks[slot.first]->active[slot.second] = false;
+			_freeIndices.push_back(slot);
+
+			// if the chunk is empty delete it
+			for (int j = 0; j < CHUNK_SIZE; j++)
 			{
-				//we find the chunk by seeing if its between start and end mem address
-				T* start = reinterpret_cast<T*>(_chunks[i]->data);
-				T* end = start + CHUNK_SIZE;
+				if (_chunks[slot.first]->active[j]) return;
+			}
 
-				if (obj >= start && obj < end)
+			for (std::vector<std::pair<uint32_t,uint32_t>>::iterator it = _freeIndices.begin(); it != _freeIndices.end(); )
+			{
+				if (it->first == slot.first)
 				{
-					uint32_t chunkPosition = obj - start;
-
-					obj->~T(); //call destructor
-					_chunks[i]->active[chunkPosition] = false;
-					_freeIndices.push_back({i, chunkPosition});
-
-
-					//if that chunk is empty delete it
-					for (int j = 0; j < CHUNK_SIZE; j++)
+					it = _freeIndices.erase(it);
+				}
+				else
+				{
+					if (it->first > slot.first)
 					{
-						if (_chunks[i]->active[j]) return;
+						it->first -= 1;
 					}
-
-					//all elements are not used delete the chunk
-
-					//first rearrange the free indices
-					for (auto it = _freeIndices.begin(); it != _freeIndices.end(); )
-					{
-						if (it->first == i)
-						{
-							it = _freeIndices.erase(it);  
-						}
-						else
-						{
-							if (it->first > i)
-							{
-								it->first -= 1;
-							}
-
-							++it;
-						}
-					}
-
-					delete _chunks[i];
-					_chunks.erase(_chunks.begin() + i);
-
-					return;
+					++it;
 				}
 			}
+
+			delete _chunks[slot.first];
+			_chunks.erase(_chunks.begin() + slot.first);
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -253,6 +278,24 @@ namespace GESA
 			}
 
 			return count;
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
+		bool Pool<T, CHUNK_SIZE>::findSlot(T* element, std::pair<uint32_t, uint32_t>& pair) const
+		{
+			for (uint32_t i = 0; i < _chunks.size(); i++)
+			{
+				T* start = reinterpret_cast<T*>(_chunks[i]->data);
+				T* end = start + CHUNK_SIZE;
+
+				if (element >= start && element < end)
+				{
+					pair = { i, static_cast<uint32_t>(element - start) };
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 	}
