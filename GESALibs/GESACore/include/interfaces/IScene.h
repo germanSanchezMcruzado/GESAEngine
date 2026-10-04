@@ -1,0 +1,161 @@
+#pragma once
+#include <string>
+#include <typeindex>
+#include <vector>
+#include <functional>
+#include <unordered_map>
+
+#include "ISystem.h"
+
+namespace GESA
+{
+
+    namespace Containers
+    {
+        class IPool; //interface of the Pool<> template
+    }
+
+    namespace Scene
+    {
+        class IGameObject;
+
+        class IActivable
+        {
+            public:
+                virtual ~IActivable() = default;
+
+                virtual void setActive(bool a) = 0;
+                virtual bool getActive() const = 0;
+
+                virtual void onActivate() {};
+                virtual void onDeactivate() {};
+        };
+
+        class IBehaviour
+        {
+            public:
+                virtual ~IBehaviour() = default;
+
+                virtual void onAwake() {};
+                virtual void onStart() {};
+                virtual void onUpdate() {};
+                virtual void onDestroy() {};
+        };
+
+        class IComponent : public IBehaviour, public virtual IActivable
+        {
+            public:
+                virtual IGameObject* getGameObject() const = 0;
+
+            protected:
+                virtual void setGameObject(IGameObject* gameObject) = 0;
+        };
+
+        class IGameObject : public virtual  IActivable
+        {
+            public:
+                virtual ~IGameObject() = default;
+
+                virtual IComponent* getComponent(const std::type_index& type) = 0;
+                virtual IComponent* addComponent(const std::type_index& type) = 0;
+                virtual void removeComponent(const std::type_index& type) = 0;
+
+                virtual const std::string& getName() const = 0;
+                virtual void setName(const std::string& name) = 0;
+                virtual uint64_t getId() const = 0;
+                virtual uint64_t getSceneId() const = 0;
+
+            protected:
+                virtual void setId(uint64_t id) = 0;
+                virtual void setSceneId(uint64_t sceneId) = 0;
+        };
+
+        class IScene : public ISystem , public virtual  IActivable
+        {
+            public:
+                virtual ~IScene() = default;
+
+                virtual uint64_t getBuildIndex() const = 0;
+                virtual const std::string& getName() const = 0;
+
+                virtual IGameObject* instantiate(const std::string& name) = 0;
+                virtual void remove(IGameObject* go) = 0;
+
+                virtual IGameObject* getGameObjectOfType(const std::type_index& type) = 0;
+                virtual std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type) = 0;
+
+            protected:
+                virtual void setBuildIndex(uint64_t bi) = 0;
+                virtual void setName(const std::string& name) = 0;
+
+                virtual IComponent* addComponent(IGameObject* g, const std::type_index& type) = 0;
+                virtual IComponent* removeComponent(IComponent* g, const std::type_index& type) = 0;
+
+                virtual void* allocateComponent(const std::type_index& type) = 0;
+                virtual void deallocateComponent(const std::type_index& type, void* mem) = 0;
+                virtual void markComponentCreated(const std::type_index& type, IComponent* comp) = 0;
+                virtual void markComponentDestroyed(const std::type_index& type, IComponent* comp) = 0;
+        };
+
+        class ISceneSystem : public ISystem
+        {
+            public:
+                virtual uint64_t getSceneId(const std::string& name) const = 0;
+                virtual const std::string& getSceneName(uint64_t bi) const = 0;
+                virtual uint64_t getActiveSceneIndex() const = 0;
+                virtual const std::string& getActiveSceneName() const = 0;
+
+                virtual void setActiveScene(uint64_t bi) = 0; //decides where objects spawn
+                virtual void setActiveScene(const std::string& name) = 0;
+
+                virtual void loadAdditive(uint64_t bi) = 0; //loads without erasing others
+                virtual void loadAdditive(const std::string& name) = 0;
+
+                virtual void unloadAdditive(uint64_t bi) = 0; //unloads only specified
+                virtual void unloadAdditive(const std::string& name) = 0;
+
+
+                virtual void load(uint64_t bi) = 0;
+                virtual void load(const std::string& name) = 0; //loads and erases everything first
+
+                virtual void unload() = 0; //erases everything
+
+            protected:
+                virtual IScene* getScene(uint64_t bi) const = 0;
+                virtual IScene* getScene(const std::string& name) const = 0;
+                virtual IScene* createScene(const std::string& name) = 0;
+                virtual void removeScene(const std::string& name) = 0;
+
+        };
+
+        /// <summary>
+        /// Class that registers components with their type id and a function to create the pool.
+        /// Using the REGISTER_COMPONENT(ClassName,name,size) Macro you can register the pool function and the component type and factory along with the chunk pool size
+        /// </summary>
+        class ComponentRegistry
+        {
+            public:
+
+                static std::unordered_map<std::type_index, std::function<Containers::IPool*()>>& getLoaderMap()
+                {
+                    static std::unordered_map<std::type_index, std::function<Containers::IPool*()>> map;
+                    return map;
+                }
+
+        };
+
+        //IMPORTANT -> THIS MUST BE REPLACED WITH THE ACTUAL POOL SYSTEM the new Component factory
+        #define REGISTER_COMPONENT(ClassName, name, size) \
+            static inline bool _regComp##ClassName = []() { \
+                ComponentRegistry::getLoaderMap()[std::type_index(typeid(ClassName))] = []() -> Containers::IPool* { \
+                    return new Containers::Pool<ClassName, size>(); \
+                }; \
+                NameFactory<IComponent>::registerType(name, [](void* mem) -> IComponent* { \
+                    if (mem) return new (mem) ClassName(); \
+                    return new ClassName(); \
+                }); \
+                return true; \
+            }();
+
+    }
+}

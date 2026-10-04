@@ -9,10 +9,10 @@ namespace GESA
 	class NameFactory
 	{
 		public:
-			using CreatorFunc = std::function<T*()>;
+			using CreatorFunc = std::function<T*(void*)>;
 
 			static void registerType(const std::string& name, CreatorFunc creator);
-			static T* create(const std::string& name);
+			static T* create(const std::string& name, void * mem = nullptr);
 
 		private:
 			static std::unordered_map<std::string, CreatorFunc>& getMap();
@@ -25,11 +25,11 @@ namespace GESA
 	}
 
 	template <typename T>
-	T* NameFactory<T>::create(const std::string& name)
+	T* NameFactory<T>::create(const std::string& name, void * mem)
 	{
 		typename std::unordered_map<std::string, CreatorFunc>::iterator it = getMap().find(name);
 		if (it == getMap().end()) return nullptr;
-		return it->second();
+		return it->second(mem);
 	}
 
 	template <typename T>

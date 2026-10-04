@@ -20,6 +20,7 @@ target_include_directories(GESAEngine PRIVATE
 target_link_libraries(GESAEngine PUBLIC
     GESACore
     GESAMath
+    GESAScene
     GESAIOS
     GESAResource
     GESAGLFW

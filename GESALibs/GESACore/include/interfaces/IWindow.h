@@ -37,9 +37,10 @@ namespace GESA
 		};
 
 		#define REGISTER_WINDOW_SYSTEM(ClassName, name) \
-			static inline bool _regWindow_##ClassName = []() { \
+			static inline bool _regWindow_##ClassName = [](void * mem) { \
 				GESA::NameFactory<GESA::Rendering::IWindowSystem>::registerType(name, []() { \
-					return new ClassName(); \
+					if (mem) return new (mem) ClassName();\
+					return new ClassName();\
 				}); \
 				return true; \
 			}();

@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "interfaces/Time.h"
 #include "FileManager.h"
 #include "File.h"
 #include "ResourceManager.h"
@@ -186,6 +187,9 @@ namespace GESA
 
 	void Engine::onUpdate()
 	{
+
+		Time::Time::onUpdate();
+	
 		if (_windowSystem)
 		{
 			_windowSystem->onUpdate();

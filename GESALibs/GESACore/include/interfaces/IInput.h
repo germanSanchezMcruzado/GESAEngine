@@ -87,8 +87,9 @@ namespace GESA
 
 		#define REGISTER_INPUT_PROVIDER(ClassName, name) \
 			static inline bool _regInput_##ClassName = []() { \
-				GESA::NameFactory<GESA::Input::IInputProvider>::registerType(name, []() { \
-					return new ClassName(); \
+				GESA::NameFactory<GESA::Input::IInputProvider>::registerType(name, [](void * mem) { \
+						if (mem) return new (mem) ClassName();\
+						return new ClassName();\
 				}); \
 				return true; \
 			}();
