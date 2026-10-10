@@ -2,6 +2,8 @@
 
 namespace GESA
 {
+    class Engine;
+
     // Base interface representing the lifecycle of a system within the engine.
     class ISystem
     {

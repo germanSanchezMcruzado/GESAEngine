@@ -5,6 +5,8 @@
 
 namespace GESA
 {
+	class Engine;
+
 	namespace Input
 	{
 		using IInputProviderListenerAddedCallback = std::function<void()>;
@@ -65,14 +67,11 @@ namespace GESA
 
 		class IInputSystem : public ISystem
 		{
+			friend class GESA::Engine;
+
 			public:
 
-				virtual void registerProvider(const std::string& name, IInputProvider* provider) = 0;
-				virtual void unregisterProvider(const std::string& name) = 0;
-
 				virtual IInputProvider* getProvider(const std::string& name) const = 0;
-
-				virtual void registerAlias(const InputMapID& mapId) = 0;
 
 				virtual const ButtonState& getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
 				virtual const float& getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
@@ -83,6 +82,13 @@ namespace GESA
 				virtual Math::Vec2 getVec2ByAlias(const std::string& aliasName) = 0;
 
 				virtual InputType stringToInputType(const std::string& name) = 0;
+
+			protected:
+
+				virtual void registerProvider(const std::string& name, IInputProvider* provider) = 0;
+				virtual void unregisterProvider(const std::string& name) = 0;
+
+				virtual void registerAlias(const InputMapID& mapId) = 0;
 		};
 
 		#define REGISTER_INPUT_PROVIDER(ClassName, name) \

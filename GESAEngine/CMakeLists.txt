@@ -26,4 +26,4 @@ target_link_libraries(GESAEngine PUBLIC
     GESAGLFW
 )
 
-target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess GESAResource_EngineAccess GESAGLFW_EngineAccess)
+target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess GESAResource_EngineAccess GESAGLFW_EngineAccess GESAScene_EngineAccess)

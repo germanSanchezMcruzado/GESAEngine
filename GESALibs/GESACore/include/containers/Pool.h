@@ -16,6 +16,10 @@ namespace GESA
 				virtual void free(void* element) = 0;
 				virtual size_t chunkCount() const = 0;
 				virtual size_t activeCount() const = 0;
+
+				// Iterating
+				virtual void* first() = 0;
+				virtual void* next() = 0;
 		};
 
 
@@ -35,6 +39,9 @@ namespace GESA
 					alignas(T) uint8_t data[sizeof(T) * CHUNK_SIZE];
 					bool active[CHUNK_SIZE] = {};
 				};
+
+				T* _it;
+				std::pair<uint32_t, uint32_t> _itPos;
 
 			public:
 
@@ -60,6 +67,12 @@ namespace GESA
 
 				void free(void* element) override;
 
+				// Iterating
+				T* firstClass();
+				T* nextClass();
+				void* next() override;
+				void* first() override;
+
 				size_t chunkCount() const override;
 				size_t activeCount() const override;
 
@@ -74,11 +87,85 @@ namespace GESA
 
 		};
 
+		//function to retrieve the first element and place it there
+		template <typename T, size_t CHUNK_SIZE>
+		void* Pool<T, CHUNK_SIZE>::first() 
+		{
+			return (void*)firstClass();
+		}
+
+		//function to retrieve the first element and place it there
+		template <typename T, size_t CHUNK_SIZE>
+		T* Pool<T, CHUNK_SIZE>::firstClass()
+		{
+			if (_chunks.size() <= 0) return nullptr;
+
+			//we need to iterate for all chunks in case EVERY val in a chunk is allocated but not active, we want to retrieve the first active element
+			for (int j = 0; j < _chunks.size(); j++)
+			{
+				for (int i = 0; i < CHUNK_SIZE; i++)
+				{
+					if (_chunks[j]->active[i])
+					{
+						_it = reinterpret_cast<T*> ( _chunks[j]->data + i * sizeof(T) );
+						_itPos = std::pair<uint32_t, uint32_t>(j, i);
+						return _it;
+					}
+				}
+			}
+
+			//no active element found
+			_it = nullptr;
+			_itPos = std::pair<uint32_t, uint32_t>(0, 0);
+			return _it;
+		}
+
+		//function to retrieve the next element and place it theree the first element and place it there
+		template <typename T, size_t CHUNK_SIZE>
+		void* Pool<T, CHUNK_SIZE>::next() 
+		{
+			return (void*)nextClass();
+		}
+
+		//function to retrieve the next element and place it there
+		template <typename T, size_t CHUNK_SIZE>
+		T* Pool<T, CHUNK_SIZE>::nextClass()
+		{
+			//We look the saved it pos
+
+			if (_it == nullptr)
+			{
+				//no saved it pos
+				return firstClass();
+			}
+
+			//we need to iterate for all chunks in case EVERY val in a chunk is allocated but not active, we want to retrieve the first active element
+			for (int j = _itPos.first; j < _chunks.size(); j++)
+			{
+				int startI = (j == _itPos.first) ? _itPos.second + 1 : 0;
+				for (int i = startI; i < CHUNK_SIZE; i++)
+				{
+					if (_chunks[j]->active[i])
+					{
+						_it = reinterpret_cast<T*> ( _chunks[j]->data + i * sizeof(T) );
+						_itPos = std::pair<uint32_t, uint32_t>(j, i);
+						return _it;
+					}
+				}
+			}
+
+			//no active element found
+			_it = nullptr;
+			_itPos = std::pair<uint32_t, uint32_t>(0, 0);
+			return _it;
+		}
+
 		template <typename T, size_t CHUNK_SIZE>
 		Pool<T, CHUNK_SIZE>::Pool()
 		{
 			_chunks.clear(); 
 			_freeIndices.clear();
+			_it = nullptr;
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -93,6 +180,7 @@ namespace GESA
 
 			_chunks.clear(); 
 			_freeIndices.clear();
+			_it = nullptr;
 		}
 
 		template <typename T, size_t CHUNK_SIZE>

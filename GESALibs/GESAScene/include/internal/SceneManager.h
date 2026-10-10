@@ -1,0 +1,82 @@
+#pragma once
+#include "interfaces/IScene.h"
+
+namespace GESA
+{
+	namespace Scene
+	{
+		/// <summary>
+		/// Class that handles and manages scenes, a scene is a collections of objects and components
+        /// each scene has a name and a build index, also each scene handles the pipeline for all of its objects and components, as also uses local pools for GOs and components
+        /// The scene manager is able to load multiple scene, as well as deactivate them, and call their systems methods.
+        /// An object will spawn in the callers scene, also other methods like searches
+		/// </summary>
+		class SceneManager : public ISceneSystem
+		{
+			public:
+
+                //ISystem
+                void onInit() override;
+                void onUpdate() override;
+                void onDestroy() override;
+
+                 uint64_t getSceneId(const std::string& name) override;
+                 const std::string& getSceneName(uint64_t bi) override;
+
+                 void loadAdditive(uint64_t bi) override;
+                 void loadAdditive(const std::string& name) override;
+
+                 void unloadAdditive(uint64_t bi) override;
+                 void unloadAdditive(const std::string& name) override;
+
+                 void load(uint64_t bi) override;
+                 void load(const std::string& name) override;
+                 void unload() override;
+
+                 IGameObject* instantiate(const std::string& name, uint64_t scene) override;
+                 void remove(IGameObject* go) override;
+
+                 IComponent* addComponent(IGameObject* g, const std::type_index& type) override;
+                 void removeComponent(IGameObject* g, const std::type_index& type) override;
+
+                 IGameObject* getGameObjectOfType(const std::type_index& type, uint64_t scene) override;
+                 std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type, uint64_t scene) override;
+
+                 IScene* getScene(uint64_t bi) override;
+                 IScene* getScene(const std::string& name) override;
+
+            protected:
+
+                IScene* createScene(const std::string& name, uint64_t bi) override;
+                 IScene* createScene(const std::string& name) override;
+                 void removeScene(const std::string& name) override;
+
+            private:
+
+				friend class GESA::Engine;
+
+                static uint64_t _globalSceneBuildingIndex;
+
+				SceneManager() = default;
+				~SceneManager() = default;
+				SceneManager(const SceneManager&) = delete;
+				SceneManager& operator=(const SceneManager&) = delete;
+
+                //Registers a scene by name and path without loading it, called by Engine from config
+                void registerScene(const std::string& name, const std::string& path);
+
+                //Ensures a scene is loaded in memory, deserializes from file if needed
+                bool ensureLoaded(const std::string& name);
+
+                //Unloads a scene from memory, calls destroy, frees memory, marks as not loaded
+                void unloadScene(IScene* s);
+
+                std::unordered_map<uint64_t, IScene*> _scenes;
+                std::unordered_map<std::string, uint64_t> _nameToIdMap;
+                std::unordered_map<std::string, std::string> _scenePaths;       // name -> file path
+                std::unordered_map<std::string, bool> _loadedScenes;            // name -> is loaded in memory?
+                std::vector<IScene*> _activeScenes;
+
+		};
+	}
+}

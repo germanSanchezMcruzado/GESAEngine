@@ -8,14 +8,25 @@ add_library( GESAScene
 	src/interface/Component.cpp
 	src/interface/GameObject.cpp
 	src/interface/Activable.cpp
+	src/interface/Scenes.cpp
+	src/internal/Scene.cpp
+	src/internal/SceneManager.cpp
 )
+
+add_library( GESAScene_EngineAccess INTERFACE)
 
 target_include_directories( GESAScene PUBLIC
 	${CMAKE_CURRENT_SOURCE_DIR}/include/interface
 )
 
-target_include_directories( GESAScene PRIVATE
+target_include_directories(GESAScene_EngineAccess INTERFACE
 	${CMAKE_CURRENT_SOURCE_DIR}/include/internal
 )
+
+target_include_directories(GESAScene PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}/include/internal
+)
+
+target_link_libraries(GESAScene_EngineAccess INTERFACE GESAScene)
 
 target_link_libraries(GESAScene PUBLIC GESACore)

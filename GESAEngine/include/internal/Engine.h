@@ -1,6 +1,7 @@
 #pragma once
 #include "interfaces/ISystem.h"
 #include "interfaces/IWindow.h"
+#include "interfaces/IScene.h"
 #include <string>
 #include <vector>
 
@@ -40,6 +41,7 @@ namespace GESA
 			Input::IInputSystem* _inputSystem = nullptr;
 			Resource::IResourceSystem* _resourceSystem = nullptr;
 			File::IFileSystem* _fileSystem = nullptr;
+			Scene::ISceneSystem* _sceneSystem = nullptr;
 
 			std::vector<Rendering::WindowConfig> _pendingWindows;
 	};

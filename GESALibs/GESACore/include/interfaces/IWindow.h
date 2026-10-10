@@ -6,6 +6,8 @@
 
 namespace GESA
 {
+	class Engine;
+
 	namespace Rendering
 	{
 		struct WindowConfig
@@ -29,6 +31,8 @@ namespace GESA
 		// Class that manages and provides windows for the engine. These windows will be used for different classes and purposes
 		class IWindowSystem : public ISystem
 		{
+			friend class GESA::Engine;
+
 			public:
 				virtual IWindow* createWindow(const WindowConfig& config) = 0;
 				virtual void removeWindow(const std::string& name) = 0;
@@ -37,8 +41,8 @@ namespace GESA
 		};
 
 		#define REGISTER_WINDOW_SYSTEM(ClassName, name) \
-			static inline bool _regWindow_##ClassName = [](void * mem) { \
-				GESA::NameFactory<GESA::Rendering::IWindowSystem>::registerType(name, []() { \
+			static inline bool _regWindow_##ClassName = []() { \
+				GESA::NameFactory<GESA::Rendering::IWindowSystem>::registerType(name, [](void * mem) { \
 					if (mem) return new (mem) ClassName();\
 					return new ClassName();\
 				}); \

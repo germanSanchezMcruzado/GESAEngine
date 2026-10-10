@@ -1,79 +1,101 @@
-// GameObject.cpp
 #include "GameObject.h"
+#include "interfaces/Log.h"
+#include "Scenes.h"
 
 namespace GESA
 {
-    namespace Scene
-    {
-        IComponent* GameObject::getComponent(const std::type_index& type)
-        {
-            for (IComponent* comp : _components)
-            {
-                if (std::type_index(typeid(*comp)) == type) return comp;
-            }
+	namespace Scene
+	{
+		IComponent* GameObject::getComponent(const std::type_index& type)
+		{
+			std::unordered_map<std::type_index, IComponent*>::iterator it = _componentsMap.find(type);
+			if (it != _componentsMap.end()) return it->second;
+			return nullptr;
+		}
 
-            return nullptr;
-        }
+		IComponent* GameObject::addComponent(const std::type_index& type)
+		{
+			Scenes::addComponent(this, type);
+			return nullptr;
+		}
 
-        IComponent* GameObject::addComponent(const std::type_index& type)
-        {
-            // TODO: use pool to create the component
-            return nullptr;
-        }
+		void GameObject::removeComponent(const std::type_index& type)
+		{
+			std::unordered_map<std::type_index, IComponent*>::iterator it = _componentsMap.find(type);
+			if (it != _componentsMap.end())
+			{
+				Scenes::removeComponent(this, type);
+				_componentsMap.erase(it);
+			}
+		}
 
-        void GameObject::removeComponent(const std::type_index& type)
-        {
-            for (std::vector<IComponent*>::iterator it = _components.begin(); it != _components.end(); ++it)
-            {
-                if (std::type_index(typeid(**it)) == type)
-                {
-                    //TODO: Call pool destruction and on destroy
-                    _components.erase(it);
-                    return;
-                }
-            }
-        }
+		/// Private function called by serializer and scene loader/unloader to attach components
+		IComponent* GameObject::addComponent(IComponent* component)
+		{
+			std::type_index type = std::type_index(typeid(*component));
 
-        /// <summary>
-        /// Private funciton call by serializer and scene loader/unloader to attach components
-        /// </summary>
-        /// <param name="component"></param>
-        /// <returns></returns>
-        IComponent* GameObject::addComponent(IComponent* component)
-        {
-            _components.push_back(component);
-            return component;
-        }
+			std::unordered_map<std::type_index, IComponent*>::iterator it = _componentsMap.find(type);
+			if (it != _componentsMap.end())
+			{
+				GESA_WARNING("GameObject '" << _name << "' (id=" << _id << ") already has component of type " << type.name() << ". Ignoring duplicate.");
+				return it->second;
+			}
 
-        const std::string& GameObject::getName() const
-        { 
-            return _name;
-        }
+			_componentsMap[type] = component;
+			return component;
+		}
 
-        void GameObject::setName(const std::string& name)
-        { 
-            _name = name;
-        }
+		const std::string& GameObject::getName() const
+		{
+			return _name;
+		}
 
-        uint64_t GameObject::getId() const
-        { 
-            return _id; 
-        }
+		void GameObject::setName(const std::string& name)
+		{
+			_name = name;
+		}
 
-        void GameObject::setId(uint64_t id)
-        { 
-            _id = id;
-        }
+		uint64_t GameObject::getId() const
+		{
+			return _id;
+		}
 
-        void GameObject::setSceneId(uint64_t sceneId)
-        { 
-            _sceneId = sceneId;
-        }
+		void GameObject::setId(uint64_t id)
+		{
+			_id = id;
+		}
 
-        uint64_t GameObject::getSceneId() const
-        { 
-            return _sceneId;
-        }
+		void GameObject::setSceneId(uint64_t sceneId)
+		{
+			_sceneId = sceneId;
+		}
 
-    }
+		uint64_t GameObject::getSceneId() const
+		{
+			return _sceneId;
+		}
+
+		std::unordered_map<std::type_index, IComponent*>& GameObject::getComponentsMap()
+		{
+			return _componentsMap;
+		}
+
+		void GameObject::onActivate()
+		{
+			for (std::pair<const std::type_index, IComponent*>& entry : _componentsMap)
+			{
+				IActivable* activable = static_cast<IActivable*>(entry.second);
+				activable->updateActive(this);
+			}
+		}
+
+		void GameObject::onDeactivate()
+		{
+			for (std::pair<const std::type_index, IComponent*>& entry : _componentsMap)
+			{
+				IActivable* activable = static_cast<IActivable*>(entry.second);
+				activable->updateActive(this);
+			}
+		}
+	}
 }

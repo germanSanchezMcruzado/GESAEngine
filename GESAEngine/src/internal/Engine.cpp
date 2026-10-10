@@ -6,6 +6,8 @@
 #include "JSON.h"
 #include "InputManager.h"
 #include "Input.h"
+#include "Scenes.h"
+#include "SceneManager.h"
 #include "interfaces/Log.h"
 #include "interfaces/NameFactory.h"
 #include "interfaces/IInput.h"
@@ -22,6 +24,9 @@ namespace GESA
 
 		_inputSystem = new Input::InputManager();
 		Input::Input::setInstance(_inputSystem);
+
+		_sceneSystem = new Scene::SceneManager();
+		Scene::Scenes::setInstance(_sceneSystem);
 
 		Resource::ResourceList::executeAll();
 
@@ -166,6 +171,7 @@ namespace GESA
 		_fileSystem->onInit();
 		_resourceSystem->onInit();
 		_inputSystem->onInit();
+		_sceneSystem->onInit();
 
 		if (_windowSystem)
 		{
@@ -196,10 +202,12 @@ namespace GESA
 		}
 
 		_inputSystem->onUpdate();
+		_sceneSystem->onUpdate();
 	}
 
 	void Engine::onDestroy()
 	{
+		_sceneSystem->onDestroy();
 		_inputSystem->onDestroy();
 
 		if (_windowSystem)

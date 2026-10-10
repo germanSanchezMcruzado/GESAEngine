@@ -12,11 +12,12 @@ namespace GESA
 
 				void setActive(bool active) override;
 				bool getActive() const override;
+				void updateActive(IActivable* parent) override;
 
 			private:
 
 				bool _active = true;
-
+				bool _finalActive = true;
 		};
 	}
 }

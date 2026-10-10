@@ -10,6 +10,8 @@
 
 namespace GESA
 {
+    class Engine;
+
     namespace Containers
     {
         class IPool;
@@ -34,13 +36,19 @@ namespace GESA
                 virtual bool load(const std::vector<uint8_t>& data, void * memory) = 0;
         };
 
+        class Resources;
+
         class IResourceSystem : public ISystem
         {
+            friend class GESA::Engine;
+            friend class Resources;
+
             public:
                 virtual IResource* loadResource(const std::type_index& typeIndex, const std::string& path) = 0;
                 virtual IResource* getResource(const std::type_index& typeIndex, const std::string& path) = 0;          
                 virtual void removeResource(const std::type_index& typeIndex, const std::string& path) = 0;
 
+            protected:
                 virtual void addResourceLoader(const std::type_index& typeIndex, const std::string& extension, IResourceLoader* loader) = 0;
                 virtual void removeResourceLoader(const std::type_index& typeIndex, const std::string& extension) = 0;
 
