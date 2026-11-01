@@ -1,21 +1,17 @@
 #pragma once
 #include "ISystem.h"
-#include "GESAMath.h"
+#include "types/InputVec2.h"
 #include "NameFactory.h"
 
 namespace GESA
 {
 	class Engine;
+	class EngineConfigurator;
 
 	namespace Input
 	{
 		using IInputProviderListenerAddedCallback = std::function<void()>;
 		using IInputProviderListenerRemovedCallback = std::function<void()>;
-
-		enum class InputType
-		{
-			BUTTON, AXIS, VEC2,NONE
-		};
 		
 		enum class ButtonState
 		{
@@ -25,80 +21,98 @@ namespace GESA
 		struct Button
 		{
 			ButtonState state;
+
+			Button& operator|=(const Button& right)
+			{
+				if (right.state == ButtonState::JUST_DOWN || right.state == ButtonState::DOWN)
+					state = right.state;
+				return *this;
+			}
+
+			bool operator ==(ButtonState state)
+			{
+				return this->state == state;
+			}
 		};
+
 
 		struct Axis
 		{
 			float min;
 			float max;
-			float state;
+			float state;//the actual value of the axis read
+
+			Axis& operator|=(const Axis& right)
+			{
+				state += right.state;
+				state = std::max(min,std::min(max, state));
+				return *this;
+			}
 		};
 
-		struct InputMapID
+		/// <summary>
+		/// Struct that serves as an identifier of an actual input state.
+		/// Note that the manager will OR all the same input alias that has the same name (inside the provder can be repeated if the device and input name and listener are NOT equal)
+		/// </summary>
+		struct InputMapState
 		{
-			std::string aliasName;
-			std::string providerName;
-			std::string deviceName;
-			std::string inputName;
-			std::string listenerName;  
-			InputType type;
+			std::string providerName; //"provider name ej: "glfw"
+			std::string deviceName; //name of the device
+			std::string inputName; //input name
+			std::string listenerName;  //the port
+			void* cachedState = nullptr; //for the input cache
 		};
 
-		template<typename T>
-		struct CachedInput
+		struct ProviderInputEntry
 		{
-			std::string aliasName;
-			std::vector<const T*> inputState;
+			std::string aliasName; //the alias of the input ej: "Jump"
+			std::string deviceName; //name of the device
+			std::string inputName; //input name
+			std::string listenerName;  //the port
 		};
 
 		class IInputProvider : public ISystem
 		{
 			public:
-				virtual const ButtonState& getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				virtual const float& getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				virtual const Math::Vec2& getVec2State(const std::string& listenerName, const std::string& deviceName,const std::string& inputName) const = 0;
+				virtual const void* getState(const std::type_index& type,const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
 				
 				virtual void attachExternalListener(void* listener, const std::string& listenerName) {}
 				virtual void removeExternalListener(void* listener) {}
 
 				virtual void setListenerAddedCallback(IInputProviderListenerAddedCallback callback) {};
 				virtual void setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback) {};
+
+				virtual const std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>& getInputEntries() = 0;
 		};
 
 		class IInputSystem : public ISystem
 		{
 			friend class GESA::Engine;
+			friend class GESA::EngineConfigurator;
 
 			public:
 
 				virtual IInputProvider* getProvider(const std::string& name) const = 0;
 
-				virtual const ButtonState& getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				virtual const float& getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				virtual const Math::Vec2& getVec2State(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
+				virtual const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
 
-				virtual ButtonState getButtonByAlias(const std::string& aliasName) = 0;
-				virtual float getAxisByAlias(const std::string& aliasName) = 0;
-				virtual Math::Vec2 getVec2ByAlias(const std::string& aliasName) = 0;
-
-				virtual InputType stringToInputType(const std::string& name) = 0;
+				virtual const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) = 0;
 
 			protected:
 
 				virtual void registerProvider(const std::string& name, IInputProvider* provider) = 0;
 				virtual void unregisterProvider(const std::string& name) = 0;
 
-				virtual void registerAlias(const InputMapID& mapId) = 0;
+				virtual void registerAlias(const InputMapState& mapId,std::string& aliasName,std::type_index& type) = 0;
 		};
 
-		#define REGISTER_INPUT_PROVIDER(ClassName, name) \
+		#define REGISTER_INPUT_PROVIDER(ClassName) \
 			static inline bool _regInput_##ClassName = []() { \
-				GESA::NameFactory<GESA::Input::IInputProvider>::registerType(name, [](void * mem) { \
+				GESA::NameFactory<GESA::Input::IInputProvider>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void * mem) -> GESA::Input::IInputProvider* { \
 						if (mem) return new (mem) ClassName();\
 						return new ClassName();\
 				}); \
 				return true; \
 			}();
-
 	}
 }

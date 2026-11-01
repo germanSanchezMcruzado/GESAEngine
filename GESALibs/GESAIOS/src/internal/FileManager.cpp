@@ -44,17 +44,14 @@ namespace GESA
             _mountedPaths.erase(alias);
         }
 
-        void FileManager::resolvePath(std::string& path) const
+       void FileManager::resolvePath(std::string& path) const
         {
             for (const std::pair<const std::string, std::string>& pair : _mountedPaths)
-            {
-                // Searchs "alias://"
-                std::string prefix = pair.first + "://";
-
-                if (path.compare(0, prefix.size(), prefix) == 0)
+            {          
+                if (path.compare(0, pair.first.size(), pair.first) == 0)
                 {
                     std::string original = path;
-                    path = pair.second + "/" + path.substr(prefix.size());
+                    path = pair.second + "/" + path.substr(pair.first.size());
                     GESA_VERBOSE("Resolved path: " + original + " -> " + path);
                     return;
                 }

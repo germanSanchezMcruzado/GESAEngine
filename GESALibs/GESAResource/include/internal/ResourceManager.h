@@ -7,6 +7,7 @@
 namespace GESA
 {
 	class Engine;
+	class EngineConfigurator;
 
 	namespace Resource
 	{
@@ -32,6 +33,7 @@ namespace GESA
 			private:
 
 				friend class GESA::Engine;
+				friend class GESA::EngineConfigurator;
 
 				ResourceManager() = default;
 				~ResourceManager() = default;

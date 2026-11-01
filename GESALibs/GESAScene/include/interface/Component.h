@@ -12,7 +12,6 @@ namespace GESA
 		{
 			public:
                 IGameObject* getGameObject() const override;
-				void onStart() override;
 
 			protected:
 

@@ -5,6 +5,7 @@
 #include <array>
 
 #include "interfaces/IInput.h"
+#include "types/InputVec2.h"
 #include "interfaces/EventBus.h"
 
 namespace GESA
@@ -25,12 +26,11 @@ namespace GESA
 				void onDestroy() override;
 
 				//InputProvider
-				const ButtonState& getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
-				const float& getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
-				const Math::Vec2& getVec2State(const std::string& listenerName, const std::string& deviceName,const std::string& inputName) const override;
-				
+				const void* getState(const std::type_index& type, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const;
 				void setListenerAddedCallback(IInputProviderListenerAddedCallback callback) override;
 				void setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback) override;
+
+				const std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>& getInputEntries() override;
 
 				void attachExternalListener(void* listener, const std::string& listenerName) override;
 				void removeExternalListener(void* listener) override;
@@ -50,10 +50,10 @@ namespace GESA
 				std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_KEY_LAST + 1>> _keyboardStates;
 
 				//mouse
-				std::unordered_map<GLFWwindow* , Math::Vec2> _mousePositions;
-				std::unordered_map<GLFWwindow* , Math::Vec2> _mouseDeltas;
-				std::unordered_map<GLFWwindow* , Math::Vec2> _mouseScrollAccumulator;
-				std::unordered_map<GLFWwindow* , Math::Vec2> _mouseScroll;
+				std::unordered_map<GLFWwindow* , InputVec2> _mousePositions;
+				std::unordered_map<GLFWwindow* , InputVec2> _mouseDeltas;
+				std::unordered_map<GLFWwindow* , InputVec2> _mouseScrollAccumulator;
+				std::unordered_map<GLFWwindow* , InputVec2> _mouseScroll;
 				std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_MOUSE_BUTTON_LAST + 1>> _mouseButtonStates;
 
 				//Events
@@ -62,9 +62,11 @@ namespace GESA
 
 				Event::EventBus::SubscriptionID _windowCreatedSub;
 				Event::EventBus::SubscriptionID _windowRemovedSub;
+
+				std::unordered_map<std::type_index, std::vector<ProviderInputEntry>> _inputEntries;
 		};
 
-		REGISTER_INPUT_PROVIDER(GLFWInputProvider, "glfw");
+		REGISTER_INPUT_PROVIDER(GLFWInputProvider)
 	}
 
 }

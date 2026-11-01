@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_library(GESAEngine STATIC
     src/internal/Engine.cpp
+    src/internal/EngineConfigurator.cpp
     src/interface/GESA.cpp
 )
 
@@ -21,9 +22,16 @@ target_link_libraries(GESAEngine PUBLIC
     GESACore
     GESAMath
     GESAScene
+    GESASerial
     GESAIOS
     GESAResource
     GESAGLFW
 )
 
-target_link_libraries(GESAEngine PRIVATE GESAIOS_EngineAccess GESAResource_EngineAccess GESAGLFW_EngineAccess GESAScene_EngineAccess)
+target_link_libraries(GESAEngine PRIVATE
+    GESAIOS_EngineAccess
+    GESAResource_EngineAccess
+    GESAGLFW_EngineAccess
+    GESAScene_EngineAccess
+    GESASerial_EngineAccess
+)

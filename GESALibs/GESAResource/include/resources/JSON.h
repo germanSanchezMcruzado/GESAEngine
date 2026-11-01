@@ -1,9 +1,8 @@
 #pragma once
+#include <nlohmann/json.hpp>
 #include "Resource.h"
 #include "containers/Pool.h"
 #include "Resources.h"
-
-#include <nlohmann/json.hpp>
 
 namespace GESA
 {

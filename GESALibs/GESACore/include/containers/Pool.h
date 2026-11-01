@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 #include <utility>
+#include <functional>
 
 namespace GESA
 {
@@ -17,9 +18,8 @@ namespace GESA
 				virtual size_t chunkCount() const = 0;
 				virtual size_t activeCount() const = 0;
 
-				// Iterating
-				virtual void* first() = 0;
-				virtual void* next() = 0;
+				// Iterating (SAFE for reentrant iteration)
+				virtual void forEach(std::function<void(void*)> callback) = 0;
 		};
 
 
@@ -40,10 +40,74 @@ namespace GESA
 					bool active[CHUNK_SIZE] = {};
 				};
 
-				T* _it;
-				std::pair<uint32_t, uint32_t> _itPos;
-
 			public:
+
+				/// <summary>
+				/// External iterator - each for loop gets its own state, safe for reentrant iteration.
+				/// Usage: for (T& element : pool) { ... }
+				/// </summary>
+				class Iterator
+				{
+					public:
+
+						Iterator(Pool& pool, uint32_t chunkIdx, uint32_t slotIdx, bool isEnd) : _pool(pool), _chunkIdx(chunkIdx), _slotIdx(slotIdx), _isEnd(isEnd)
+						{
+							if (!_isEnd)
+							{
+								advanceToActive();
+							}
+						}
+
+						T& operator*()
+						{
+							return *reinterpret_cast<T*>(_pool._chunks[_chunkIdx]->data + _slotIdx * sizeof(T));
+						}
+
+						T* operator->()
+						{
+							return reinterpret_cast<T*>(_pool._chunks[_chunkIdx]->data + _slotIdx * sizeof(T));
+						}
+
+						Iterator& operator++()
+						{
+							// Move to next slot
+							_slotIdx++;
+							advanceToActive();
+							return *this;
+						}
+
+						bool operator!=(const Iterator& other) const
+						{
+							if (_isEnd && other._isEnd) return false;
+							if (_isEnd != other._isEnd) return true;
+							return _chunkIdx != other._chunkIdx || _slotIdx != other._slotIdx;
+						}
+
+					private:
+						void advanceToActive()
+						{
+							while (_chunkIdx < _pool._chunks.size())
+							{
+								while (_slotIdx < CHUNK_SIZE)
+								{
+									if (_pool._chunks[_chunkIdx]->active[_slotIdx])
+									{
+										return; // Found active element
+									}
+									_slotIdx++;
+								}
+								_chunkIdx++;
+								_slotIdx = 0;
+							}
+							// No more active elements
+							_isEnd = true;
+						}
+
+						Pool& _pool;
+						uint32_t _chunkIdx;
+						uint32_t _slotIdx;
+						bool _isEnd;
+				};
 
 				Pool();
 				~Pool();
@@ -67,11 +131,11 @@ namespace GESA
 
 				void free(void* element) override;
 
-				// Iterating
-				T* firstClass();
-				T* nextClass();
-				void* next() override;
-				void* first() override;
+				// External iterators - SAFE for reentrant iteration
+				Iterator begin();
+				Iterator end();
+
+				void forEach(std::function<void(void*)> callback) override;
 
 				size_t chunkCount() const override;
 				size_t activeCount() const override;
@@ -87,85 +151,11 @@ namespace GESA
 
 		};
 
-		//function to retrieve the first element and place it there
-		template <typename T, size_t CHUNK_SIZE>
-		void* Pool<T, CHUNK_SIZE>::first() 
-		{
-			return (void*)firstClass();
-		}
-
-		//function to retrieve the first element and place it there
-		template <typename T, size_t CHUNK_SIZE>
-		T* Pool<T, CHUNK_SIZE>::firstClass()
-		{
-			if (_chunks.size() <= 0) return nullptr;
-
-			//we need to iterate for all chunks in case EVERY val in a chunk is allocated but not active, we want to retrieve the first active element
-			for (int j = 0; j < _chunks.size(); j++)
-			{
-				for (int i = 0; i < CHUNK_SIZE; i++)
-				{
-					if (_chunks[j]->active[i])
-					{
-						_it = reinterpret_cast<T*> ( _chunks[j]->data + i * sizeof(T) );
-						_itPos = std::pair<uint32_t, uint32_t>(j, i);
-						return _it;
-					}
-				}
-			}
-
-			//no active element found
-			_it = nullptr;
-			_itPos = std::pair<uint32_t, uint32_t>(0, 0);
-			return _it;
-		}
-
-		//function to retrieve the next element and place it theree the first element and place it there
-		template <typename T, size_t CHUNK_SIZE>
-		void* Pool<T, CHUNK_SIZE>::next() 
-		{
-			return (void*)nextClass();
-		}
-
-		//function to retrieve the next element and place it there
-		template <typename T, size_t CHUNK_SIZE>
-		T* Pool<T, CHUNK_SIZE>::nextClass()
-		{
-			//We look the saved it pos
-
-			if (_it == nullptr)
-			{
-				//no saved it pos
-				return firstClass();
-			}
-
-			//we need to iterate for all chunks in case EVERY val in a chunk is allocated but not active, we want to retrieve the first active element
-			for (int j = _itPos.first; j < _chunks.size(); j++)
-			{
-				int startI = (j == _itPos.first) ? _itPos.second + 1 : 0;
-				for (int i = startI; i < CHUNK_SIZE; i++)
-				{
-					if (_chunks[j]->active[i])
-					{
-						_it = reinterpret_cast<T*> ( _chunks[j]->data + i * sizeof(T) );
-						_itPos = std::pair<uint32_t, uint32_t>(j, i);
-						return _it;
-					}
-				}
-			}
-
-			//no active element found
-			_it = nullptr;
-			_itPos = std::pair<uint32_t, uint32_t>(0, 0);
-			return _it;
-		}
-
 		template <typename T, size_t CHUNK_SIZE>
 		Pool<T, CHUNK_SIZE>::Pool()
 		{
-			_chunks.clear(); 
+			_chunks.clear();
 			_freeIndices.clear();
-			_it = nullptr;
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -178,9 +168,8 @@ namespace GESA
 				delete c;
 			}
 
-			_chunks.clear(); 
+			_chunks.clear();
 			_freeIndices.clear();
-			_it = nullptr;
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -190,7 +179,7 @@ namespace GESA
 			for (int i = 0; i < CHUNK_SIZE; i++)
 			{
 				if (!c->active[i]) continue;
-						
+
 				T* obj = reinterpret_cast<T*>(c->data + (sizeof(T) * i));
 				obj->~T();
 			}
@@ -369,6 +358,15 @@ namespace GESA
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
+		void Pool<T, CHUNK_SIZE>::forEach(std::function<void(void*)> callback)
+		{
+			for (T& element : *this)
+			{
+				callback(static_cast<void*>(&element));
+			}
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
 		bool Pool<T, CHUNK_SIZE>::findSlot(T* element, std::pair<uint32_t, uint32_t>& pair) const
 		{
 			for (uint32_t i = 0; i < _chunks.size(); i++)
@@ -384,6 +382,19 @@ namespace GESA
 			}
 
 			return false;
+		}
+
+		// External iterators - SAFE for reentrant iteration
+		template <typename T, size_t CHUNK_SIZE>
+		typename Pool<T,CHUNK_SIZE>::Iterator Pool<T, CHUNK_SIZE>::begin()
+		{
+			return Iterator(*this, 0, 0, _chunks.size() == 0);
+		}
+
+		template <typename T, size_t CHUNK_SIZE>
+		typename Pool<T,CHUNK_SIZE>::Iterator Pool<T, CHUNK_SIZE>::end()
+		{
+			return Iterator(*this, 0, 0, true);
 		}
 
 	}

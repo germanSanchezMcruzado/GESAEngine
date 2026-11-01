@@ -1,0 +1,4 @@
+// Los archivos de sugerencia ayudan al IDE de Visual Studio a interpretar los identificadores de Visual C++
+// por ejemplo, los nombres de funciones y macros.
+// Para obtener más información, consulte https://go.microsoft.com/fwlink/?linkid=865984
+#define REGISTER_COMPONENT(ClassName, size) static inline bool _regComp##ClassName = []() { ComponentRegistry::getLoaderMap()[std::type_index(typeid(ClassName))] = []() -> Containers::IPool* { return new Containers::Pool<ClassName, size>(); }; NameFactory<IComponent>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void* mem) -> IComponent* { if (mem) return new (mem) ClassName(); return new ClassName(); }); return true; }();

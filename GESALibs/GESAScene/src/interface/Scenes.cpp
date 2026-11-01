@@ -139,6 +139,29 @@ namespace GESA
 			s_instance->unload();
 		}
 
+		// Save
+		void Scenes::saveScene(uint64_t bi)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::saveScene - Scene system not initialized");
+				return;
+			}
+
+			s_instance->saveScene(bi);
+		}
+
+		void Scenes::saveScene(const std::string& name)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::saveScene - Scene system not initialized");
+				return;
+			}
+
+			s_instance->saveScene(name);
+		}
+
 		// GameObjects
 		IGameObject* Scenes::instantiate(const std::string& name, uint64_t scene)
 		{

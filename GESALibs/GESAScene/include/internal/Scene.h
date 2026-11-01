@@ -8,6 +8,7 @@ namespace GESA
 	namespace Scene
 	{
 		class SceneManager;
+		class SceneSerializer;
 
 		class Scene : public IScene, public Activable
 		{
@@ -30,6 +31,7 @@ namespace GESA
 			protected:
 
 				friend class SceneManager;
+				friend class SceneSerializer;
 
 				// ISystem
 				void onInit() override;

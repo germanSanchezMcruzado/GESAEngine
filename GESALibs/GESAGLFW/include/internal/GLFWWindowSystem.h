@@ -65,6 +65,6 @@ namespace GESA
 				std::vector<GESAGLFWWindow*> _windows;
 		};
 		
-		REGISTER_WINDOW_SYSTEM(GLFWWindowSystem,"glfw")
+		REGISTER_WINDOW_SYSTEM(GLFWWindowSystem)
 	}
 }

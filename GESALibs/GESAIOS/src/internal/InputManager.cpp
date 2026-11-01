@@ -15,6 +15,8 @@ namespace GESA
 				it->second->onInit();
 			}
 
+			_inited = true;
+
 			GESA_VERBOSE("InputManager initialized");
 		}
 
@@ -37,38 +39,172 @@ namespace GESA
 			}
 
 			_inputProviders.clear();
-			_buttonBindings.clear();
-			_axisBindings.clear();
-			_vec2Bindings.clear();
-			_buttonCache.clear();
-			_axisCache.clear();
-			_vec2Cache.clear();
+			_inputMapsStates.clear();
 
 			GESA_VERBOSE("InputManager destroyed");
+		}
+
+		const std::vector<const void*> InputManager::getState(const std::type_index& type, const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
+		{
+			std::vector<const void*> results;
+
+			std::unordered_map<std::string, IInputProvider*>::const_iterator provIt = _inputProviders.find(providerName);
+			if (provIt == _inputProviders.end())
+			{
+				GESA_WARNING("InputManager::getState - Provider not found: " + providerName);
+				return results;
+			}
+
+			const void* state = provIt->second->getState(type, listenerName, deviceName, inputName);
+			if (state == nullptr)
+			{
+				GESA_VERBOSE("InputManager::getState - No state for [" + providerName + ":" + deviceName + ":" + inputName + ":" + listenerName + "]");
+			}
+			else
+			{
+				results.push_back(state);
+			}
+
+			return results;
+		}
+
+		const std::vector<const void*> InputManager::getStateByAlias(const std::type_index& type, const std::string& aliasName)
+		{
+			std::vector<const void*> results;
+
+			std::unordered_map<std::type_index, std::unordered_map<std::string, std::vector<InputMapState>>>::iterator typeIt = _inputMapsStates.find(type);
+			if (typeIt == _inputMapsStates.end())
+			{
+				GESA_WARNING("InputManager::getStateByAlias - No entries for type: " + std::string(type.name()));
+				return results;
+			}
+
+			std::unordered_map<std::string, std::vector<InputMapState>>::iterator aliasIt = typeIt->second.find(aliasName);
+			if (aliasIt == typeIt->second.end())
+			{
+				GESA_WARNING("InputManager::getStateByAlias - Alias not found: " + aliasName);
+				return results;
+			}
+
+			std::vector<InputMapState>& maps = aliasIt->second;
+
+			for (size_t i = 0; i < maps.size(); ++i)
+			{
+				if (maps[i].cachedState == nullptr)
+				{
+					std::unordered_map<std::string, IInputProvider*>::iterator provIt = _inputProviders.find(maps[i].providerName);
+					if (provIt == _inputProviders.end())
+					{
+						GESA_WARNING("InputManager::getStateByAlias - Provider not found for alias " + aliasName + ": " + maps[i].providerName);
+						continue;
+					}
+
+					maps[i].cachedState = const_cast<void*>(provIt->second->getState(type, maps[i].listenerName, maps[i].deviceName, maps[i].inputName));
+				}
+
+				if (maps[i].cachedState != nullptr)
+				{
+					results.push_back(maps[i].cachedState);
+				}
+			}
+
+			if (results.empty())
+			{
+				GESA_VERBOSE("InputManager::getStateByAlias - No valid states for alias: " + aliasName);
+			}
+
+			return results;
+		}
+
+		void InputManager::providerChanged(const std::string& providerName)
+		{
+			//We erase all the maps of that input
+			deleteInputsForProvider(providerName);
+
+			// 2. Then we register again the final map
+			std::unordered_map<std::string, IInputProvider*>::iterator provIt = _inputProviders.find(providerName);
+			if (provIt == _inputProviders.end()) return;
+
+			const std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>& entries = provIt->second->getInputEntries();
+
+			for (std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>::const_iterator entryTypeIt = entries.begin(); entryTypeIt != entries.end(); ++entryTypeIt)
+			{
+				for (size_t i = 0; i < entryTypeIt->second.size(); ++i)
+				{
+					const ProviderInputEntry& entry = entryTypeIt->second[i];
+
+					InputMapState mapState;
+					mapState.providerName = providerName;
+					mapState.deviceName = entry.deviceName;
+					mapState.inputName = entry.inputName;
+					mapState.listenerName = entry.listenerName;
+					mapState.cachedState = nullptr;
+
+					_inputMapsStates[entryTypeIt->first][entry.aliasName].push_back(mapState);
+				}
+			}
+		}
+
+		void InputManager::deleteInputsForProvider(const std::string& name)
+		{
+			for (std::unordered_map<std::type_index, std::unordered_map<std::string, std::vector<InputMapState>>>::iterator typeIt = _inputMapsStates.begin(); typeIt != _inputMapsStates.end(); ++typeIt)
+			{
+				for (std::unordered_map<std::string, std::vector<InputMapState>>::iterator aliasIt = typeIt->second.begin(); aliasIt != typeIt->second.end(); ++aliasIt)
+				{
+					std::vector<InputMapState>& maps = aliasIt->second;
+					size_t writeIdx = 0;
+					for (size_t i = 0; i < maps.size(); ++i)
+					{
+						if (maps[i].providerName != name)
+						{
+							maps[writeIdx] = maps[i];
+							++writeIdx;
+						}
+					}
+					maps.resize(writeIdx);
+				}
+			}
 		}
 
 		void InputManager::registerProvider(const std::string& name, IInputProvider* provider)
 		{
 			GESA_VERBOSE("Registering input provider: " + name);
 			_inputProviders[name] = provider;
-			invalidateCachesForProvider(name);
 
 			provider->setListenerAddedCallback([this, name]() {
+				providerChanged(name);
 				GESA_VERBOSE("Listener added on provider: " + name + ", invalidating caches");
-				this->invalidateCachesForProvider(name);
 			});
 
 			provider->setListenerRemovedCallback([this, name]() {
+				providerChanged(name);
 				GESA_VERBOSE("Listener removed on provider: " + name + ", invalidating caches");
-				this->invalidateCachesForProvider(name);
 			});
+
+			if(_inited) provider->onInit();
+
+			providerChanged(name);
 		}
 
 		void InputManager::unregisterProvider(const std::string& name)
 		{
 			GESA_VERBOSE("Unregistering input provider: " + name);
-			_inputProviders.erase(name);
-			invalidateCachesForProvider(name);
+
+			std::unordered_map<std::string, IInputProvider*>::iterator& it = _inputProviders.find(name);
+
+			if (it == _inputProviders.end())
+			{
+				GESA_WARNING("Trying to erase non existing input provider");
+				return;
+			}
+
+			it->second->onDestroy();
+			
+			//DELETE 
+			deleteInputsForProvider(name);
+
+			_inputProviders.erase(it);
+			
 		}
 
 		IInputProvider* InputManager::getProvider(const std::string& name) const
@@ -82,281 +218,11 @@ namespace GESA
 			return it->second;
 		}
 
-		void InputManager::invalidateCachesForProvider(const std::string& providerName)
+		void InputManager::registerAlias(const InputMapState& mapId,std::string& aliasName,std::type_index& type)
 		{
-			GESA_VERBOSE("Invalidating caches for provider: " + providerName);
+			GESA_VERBOSE("Registering alias: " + aliasName + " (provider: " + mapId.providerName + ", device: " + mapId.deviceName + ", input: " + mapId.inputName + ")");
 
-			for (std::unordered_map<std::string, std::vector<InputMapID>>::const_iterator it = _buttonBindings.begin(); it != _buttonBindings.end(); ++it)
-			{
-				for (std::vector<InputMapID>::const_iterator mapIt = it->second.begin(); mapIt != it->second.end(); ++mapIt)
-				{
-					if (mapIt->providerName == "all" || mapIt->providerName == providerName)
-					{
-						_buttonCache.erase(it->first);
-						break;
-					}
-				}
-			}
-
-			for (std::unordered_map<std::string, std::vector<InputMapID>>::const_iterator it = _axisBindings.begin(); it != _axisBindings.end(); ++it)
-			{
-				for (std::vector<InputMapID>::const_iterator mapIt = it->second.begin(); mapIt != it->second.end(); ++mapIt)
-				{
-					if (mapIt->providerName == "all" || mapIt->providerName == providerName)
-					{
-						_axisCache.erase(it->first);
-						break;
-					}
-				}
-			}
-
-			for (std::unordered_map<std::string, std::vector<InputMapID>>::const_iterator it = _vec2Bindings.begin(); it != _vec2Bindings.end(); ++it)
-			{
-				for (std::vector<InputMapID>::const_iterator mapIt = it->second.begin(); mapIt != it->second.end(); ++mapIt)
-				{
-					if (mapIt->providerName == "all" || mapIt->providerName == providerName)
-					{
-						_vec2Cache.erase(it->first);
-						break;
-					}
-				}
-			}
+			_inputMapsStates[type][aliasName].push_back(mapId);
 		}
-
-		void InputManager::registerAlias(const InputMapID& mapId)
-		{
-			GESA_VERBOSE("Registering alias: " + mapId.aliasName + " (provider: " + mapId.providerName + ", device: " + mapId.deviceName + ", input: " + mapId.inputName + ")");
-
-			switch (mapId.type)
-			{
-				case InputType::BUTTON:
-					_buttonBindings[mapId.aliasName].push_back(mapId);
-					_buttonCache.erase(mapId.aliasName);
-					break;
-				case InputType::AXIS:
-					_axisBindings[mapId.aliasName].push_back(mapId);
-					_axisCache.erase(mapId.aliasName);
-					break;
-				case InputType::VEC2:
-					_vec2Bindings[mapId.aliasName].push_back(mapId);
-					_vec2Cache.erase(mapId.aliasName);
-					break;
-			}
-		}
-
-		const ButtonState& InputManager::getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
-		{
-			static ButtonState defaultState = ButtonState::UP;
-			IInputProvider* provider = getProvider(providerName);
-			
-			if (!provider)
-			{
-				return defaultState;
-			}
-
-			return provider->getButtonState(listenerName, deviceName, inputName);
-		}
-
-		const float& InputManager::getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
-		{
-			static float defaultAxis = 0.0f;
-			
-			IInputProvider* provider = getProvider(providerName);
-			if (!provider)
-			{
-				return defaultAxis;
-			}
-
-			return provider->getAxisState(listenerName, deviceName, inputName);
-		}
-
-		const Math::Vec2& InputManager::getVec2State(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
-		{
-			static Math::Vec2 defaultVec2 = Math::Vec2::zero();
-			IInputProvider* provider = getProvider(providerName);
-			
-			if (!provider)
-			{
-				return defaultVec2;
-			}
-
-			return provider->getVec2State(listenerName, deviceName, inputName);
-		}
-
-		void InputManager::buildButtonCache(const std::string& aliasName)
-		{
-			GESA_VERBOSE("Building button cache for alias: " + aliasName);
-
-			const std::vector<InputMapID>& maps = _buttonBindings.at(aliasName);
-			CachedInput<ButtonState> cached;
-			cached.aliasName = aliasName;
-			
-			for (std::vector<InputMapID>::const_iterator mapIt = maps.begin(); mapIt != maps.end(); ++mapIt)
-			{
-				if (mapIt->providerName == "all")
-				{
-					for (std::unordered_map<std::string, IInputProvider*>::iterator it = _inputProviders.begin(); it != _inputProviders.end(); ++it)
-					{
-						const ButtonState& state = it->second->getButtonState(mapIt->listenerName, mapIt->deviceName, mapIt->inputName);
-						cached.inputState.push_back(&state);
-					}
-				}
-				else
-				{
-					IInputProvider* provider = getProvider(mapIt->providerName);
-					if (provider)
-					{
-						const ButtonState& state = provider->getButtonState(mapIt->listenerName, mapIt->deviceName, mapIt->inputName);
-						cached.inputState.push_back(&state);
-					}
-				}
-			}
-			_buttonCache[aliasName] = cached;
-
-			GESA_VERBOSE("Button cache built for alias: " + aliasName + " (" + std::to_string(cached.inputState.size()) + " states)");
-		}
-
-		void InputManager::buildAxisCache(const std::string& aliasName)
-		{
-			GESA_VERBOSE("Building axis cache for alias: " + aliasName);
-
-			const std::vector<InputMapID>& maps = _axisBindings.at(aliasName);
-			CachedInput<float> cached;
-			cached.aliasName = aliasName;
-			
-			for (std::vector<InputMapID>::const_iterator mapIt = maps.begin(); mapIt != maps.end(); ++mapIt)
-			{
-				if (mapIt->providerName == "all")
-				{
-					for (std::unordered_map<std::string, IInputProvider*>::iterator it = _inputProviders.begin(); it != _inputProviders.end(); ++it)
-					{
-						const float& state = it->second->getAxisState(mapIt->listenerName, mapIt->deviceName, mapIt->inputName);
-						cached.inputState.push_back(&state);
-					}
-				}
-				else
-				{
-					IInputProvider* provider = getProvider(mapIt->providerName);
-					if (provider)
-					{
-						const float& state = provider->getAxisState(mapIt->listenerName, mapIt->deviceName, mapIt->inputName);
-						cached.inputState.push_back(&state);
-					}
-				}
-			}
-
-			_axisCache[aliasName] = cached;
-
-			GESA_VERBOSE("Axis cache built for alias: " + aliasName + " (" + std::to_string(cached.inputState.size()) + " states)");
-		}
-
-		void InputManager::buildVec2Cache(const std::string& aliasName)
-		{
-			GESA_VERBOSE("Building vec2 cache for alias: " + aliasName);
-
-			const std::vector<InputMapID>& maps = _vec2Bindings.at(aliasName);
-			CachedInput<Math::Vec2> cached;
-			cached.aliasName = aliasName;
-			
-			for (std::vector<InputMapID>::const_iterator mapIt = maps.begin(); mapIt != maps.end(); ++mapIt)
-			{
-				if (mapIt->providerName == "all")
-				{
-					for (std::unordered_map<std::string, IInputProvider*>::iterator it = _inputProviders.begin(); it != _inputProviders.end(); ++it)
-					{
-						const Math::Vec2& state = it->second->getVec2State(mapIt->listenerName, mapIt->deviceName, mapIt->inputName);
-						cached.inputState.push_back(&state);
-					}
-				}
-				else
-				{
-					IInputProvider* provider = getProvider(mapIt->providerName);
-					if (provider)
-					{
-						const Math::Vec2& state = provider->getVec2State(mapIt->listenerName, mapIt->deviceName, mapIt->inputName);
-						cached.inputState.push_back(&state);
-					}
-				}
-			}
-
-			_vec2Cache[aliasName] = cached;
-
-			GESA_VERBOSE("Vec2 cache built for alias: " + aliasName + " (" + std::to_string(cached.inputState.size()) + " states)");
-		}
-
-		ButtonState InputManager::getButtonByAlias(const std::string& aliasName)
-		{
-			std::unordered_map<std::string, CachedInput<ButtonState>>::const_iterator it = _buttonCache.find(aliasName);
-			
-			if (it == _buttonCache.end())
-			{
-				buildButtonCache(aliasName);
-				it = _buttonCache.find(aliasName);
-			}
-
-			const CachedInput<ButtonState>& cached = it->second;
-			
-			for (size_t i = 0; i < cached.inputState.size(); ++i)
-			{
-				const ButtonState* state = cached.inputState[i];
-				if (*state == ButtonState::JUST_DOWN || *state == ButtonState::DOWN)
-				{
-					return *state;
-				}
-			}
-
-			return ButtonState::UP;
-		}
-
-		float InputManager::getAxisByAlias(const std::string& aliasName)
-		{
-			std::unordered_map<std::string, CachedInput<float>>::const_iterator it = _axisCache.find(aliasName);
-			
-			if (it == _axisCache.end())
-			{
-				buildAxisCache(aliasName);
-				it = _axisCache.find(aliasName);
-			}
-
-			const CachedInput<float>& cached = it->second;
-			float total = 0.0f;
-			
-			for (size_t i = 0; i < cached.inputState.size(); ++i)
-			{
-				total += *cached.inputState[i];
-			}
-
-			return total;
-		}
-
-		Math::Vec2 InputManager::getVec2ByAlias(const std::string& aliasName)
-		{
-			std::unordered_map<std::string, CachedInput<Math::Vec2>>::const_iterator it = _vec2Cache.find(aliasName);
-			
-			if (it == _vec2Cache.end())
-			{
-				buildVec2Cache(aliasName);
-				it = _vec2Cache.find(aliasName);
-			}
-
-			const CachedInput<Math::Vec2>& cached = it->second;
-			
-			Math::Vec2 result = Math::Vec2::zero();
-			
-			for (size_t i = 0; i < cached.inputState.size(); ++i)
-			{
-				result += *cached.inputState[i];
-			}
-
-			return result;
-		}
-
-		InputType InputManager::stringToInputType(const std::string& name)
-		{
-			if (name == "vec2") return InputType::VEC2;
-			if (name == "button") return InputType::BUTTON;
-			if (name == "axis") return InputType::AXIS;
-			return InputType::NONE;
-		};
 	}
 }

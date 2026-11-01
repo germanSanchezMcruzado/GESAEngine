@@ -40,9 +40,9 @@ namespace GESA
 
 				double dx, dy;
 				glfwGetCursorPos(window, &dx, &dy);
-				Math::Vec2 newMousePos((float)dx, (float)dy);
+				InputVec2 newMousePos((float)dx, (float)dy);
 
-				Math::Vec2& actualPos = _mousePositions[window];
+				InputVec2& actualPos = _mousePositions[window];
 
 				bool hasFocus = glfwGetWindowAttrib(window, GLFW_FOCUSED);
 				if (hasFocus)
@@ -168,85 +168,67 @@ namespace GESA
 			if (_removedCallback) _removedCallback();
 		}
 
-		const ButtonState& GLFWInputProvider::getButtonState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
+		const void* GLFWInputProvider::getState(const std::type_index& type, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
 		{
-			static ButtonState defaultState = ButtonState::UP;
+			static ButtonState defaultButton = ButtonState::UP;
+			static float defaultFloat = 0.0f;
+			static InputVec2 defaultVec2;
 
-			std::unordered_map<std::string, GLFWwindow*>::const_iterator windowIt = _nameToWindowMap.find(listenerName);
-			if (windowIt == _nameToWindowMap.end())
+			std::unordered_map<std::string, GLFWwindow*>::const_iterator  windowIt = _nameToWindowMap.find(listenerName);
+			if (windowIt == _nameToWindowMap.end()) 
 			{
-				return defaultState;
+				if (type == typeid(ButtonState)) return &defaultButton;
+				if (type == typeid(float)) return &defaultFloat;
+				if (type == typeid(InputVec2)) return &defaultVec2;
+				return nullptr;
 			}
+
 			GLFWwindow* window = windowIt->second;
 
-			if (deviceName == "keyboard")
+			// ButtonState
+			if (type == typeid(Button))
 			{
-				std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_KEY_LAST + 1>>::const_iterator statesIt = _keyboardStates.find(window);
-				if (statesIt == _keyboardStates.end()) return defaultState;
-
-				int glfwKey = resolveKeyName(inputName);
-				if (glfwKey == GLFW_KEY_UNKNOWN || glfwKey < 0 || glfwKey > GLFW_KEY_LAST) return defaultState;
-
-				return statesIt->second[glfwKey];
-			}
-
-			if (deviceName == "mouse")
-			{
-				std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_MOUSE_BUTTON_LAST + 1>>::const_iterator statesIt = _mouseButtonStates.find(window);
-				if (statesIt == _mouseButtonStates.end()) return defaultState;
-
-				int glfwButton = resolveMouseButtonName(inputName);
-				if (glfwButton < 0 || glfwButton > GLFW_MOUSE_BUTTON_LAST) return defaultState;
-
-				return statesIt->second[glfwButton];
-			}
-
-			return defaultState;
-		}
-
-		const float& GLFWInputProvider::getAxisState(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
-		{
-			static float defaultState = 0.0f;
-			return defaultState;
-		}
-
-		const Math::Vec2& GLFWInputProvider::getVec2State(const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
-		{
-			static Math::Vec2 defaultState;
-
-			if (deviceName != "mouse")
-			{
-				return defaultState;
-			}
-
-			std::unordered_map<std::string, GLFWwindow*>::const_iterator windowIt = _nameToWindowMap.find(listenerName);
-			if (windowIt == _nameToWindowMap.end())
-			{
-				return defaultState;
-			}
-			GLFWwindow* window = windowIt->second;
-
-			if (inputName == "position")
-			{
-				return _mousePositions.at(window);
-			}
-
-			if (inputName == "delta")
-			{
-				return _mouseDeltas.at(window);
-			}
-
-			if (inputName == "scroll")
-			{
-				std::unordered_map<GLFWwindow*, Math::Vec2>::const_iterator scrollIt = _mouseScroll.find(window);
-				if (scrollIt == _mouseScroll.end())
+				if (deviceName == "keyboard")
 				{
-					return defaultState;
+					std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_KEY_LAST + 1>>::const_iterator  statesIt = _keyboardStates.find(window);
+					if (statesIt == _keyboardStates.end()) return &defaultButton;
+					int glfwKey = resolveKeyName(inputName);
+					if (glfwKey == GLFW_KEY_UNKNOWN || glfwKey < 0 || glfwKey > GLFW_KEY_LAST) return &defaultButton;
+					return &statesIt->second[glfwKey];
 				}
-				return scrollIt->second;
+				if (deviceName == "mouse")
+				{
+					std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_MOUSE_BUTTON_LAST + 1>>::const_iterator  statesIt = _mouseButtonStates.find(window);
+					if (statesIt == _mouseButtonStates.end()) return &defaultButton;
+					int btn = resolveMouseButtonName(inputName);
+					if (btn < 0 || btn > GLFW_MOUSE_BUTTON_LAST) return &defaultButton;
+					return &statesIt->second[btn];
+				}
+				return &defaultButton;
 			}
 
-			return defaultState;
+			// InputVec2
+			if (type == typeid(InputVec2))
+			{
+				if (deviceName != "mouse") return &defaultVec2;
+				if (inputName == "position") return &_mousePositions.at(window);
+				if (inputName == "delta") return &_mouseDeltas.at(window);
+				if (inputName == "scroll")
+				{
+					std::unordered_map<GLFWwindow* , InputVec2>::const_iterator  scrollIt = _mouseScroll.find(window);
+					if (scrollIt == _mouseScroll.end()) return &defaultVec2;
+					return &scrollIt->second;
+				}
+				return &defaultVec2;
+			}
+
+			// float
+			if (type == typeid(float))
+			{
+				return &defaultFloat;
+			}
+
+			return nullptr;
 		}
 
 		void GLFWInputProvider::setListenerAddedCallback(IInputProviderListenerAddedCallback callback)
@@ -307,7 +289,7 @@ namespace GESA
 				{"F9", GLFW_KEY_F9}, {"F10", GLFW_KEY_F10}, {"F11", GLFW_KEY_F11}, {"F12", GLFW_KEY_F12},
 			};
 
-			auto it = keyMap.find(inputName);
+			std::unordered_map<std::string, int>::const_iterator it = keyMap.find(inputName);
 			if (it == keyMap.end())
 			{
 				return GLFW_KEY_UNKNOWN; 
@@ -334,6 +316,109 @@ namespace GESA
 				return -1;
 			}
 			return it->second;
+		}
+
+		const std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>& GLFWInputProvider::getInputEntries()
+		{
+			_inputEntries.clear();
+
+			for (std::unordered_map<std::string, GLFWwindow*>::iterator it = _nameToWindowMap.begin(); it != _nameToWindowMap.end(); ++it)
+			{
+				const std::string& listenerName = it->first;
+
+				std::vector<ProviderInputEntry>& buttonEntries = _inputEntries[typeid(Button)];
+
+				// Letters
+				buttonEntries.push_back({"A", "keyboard", "A", listenerName});
+				buttonEntries.push_back({"B", "keyboard", "B", listenerName});
+				buttonEntries.push_back({"C", "keyboard", "C", listenerName});
+				buttonEntries.push_back({"D", "keyboard", "D", listenerName});
+				buttonEntries.push_back({"E", "keyboard", "E", listenerName});
+				buttonEntries.push_back({"F", "keyboard", "F", listenerName});
+				buttonEntries.push_back({"G", "keyboard", "G", listenerName});
+				buttonEntries.push_back({"H", "keyboard", "H", listenerName});
+				buttonEntries.push_back({"I", "keyboard", "I", listenerName});
+				buttonEntries.push_back({"J", "keyboard", "J", listenerName});
+				buttonEntries.push_back({"K", "keyboard", "K", listenerName});
+				buttonEntries.push_back({"L", "keyboard", "L", listenerName});
+				buttonEntries.push_back({"M", "keyboard", "M", listenerName});
+				buttonEntries.push_back({"N", "keyboard", "N", listenerName});
+				buttonEntries.push_back({"O", "keyboard", "O", listenerName});
+				buttonEntries.push_back({"P", "keyboard", "P", listenerName});
+				buttonEntries.push_back({"Q", "keyboard", "Q", listenerName});
+				buttonEntries.push_back({"R", "keyboard", "R", listenerName});
+				buttonEntries.push_back({"S", "keyboard", "S", listenerName});
+				buttonEntries.push_back({"T", "keyboard", "T", listenerName});
+				buttonEntries.push_back({"U", "keyboard", "U", listenerName});
+				buttonEntries.push_back({"V", "keyboard", "V", listenerName});
+				buttonEntries.push_back({"W", "keyboard", "W", listenerName});
+				buttonEntries.push_back({"X", "keyboard", "X", listenerName});
+				buttonEntries.push_back({"Y", "keyboard", "Y", listenerName});
+				buttonEntries.push_back({"Z", "keyboard", "Z", listenerName});
+
+				// Numbers
+				buttonEntries.push_back({"0", "keyboard", "0", listenerName});
+				buttonEntries.push_back({"1", "keyboard", "1", listenerName});
+				buttonEntries.push_back({"2", "keyboard", "2", listenerName});
+				buttonEntries.push_back({"3", "keyboard", "3", listenerName});
+				buttonEntries.push_back({"4", "keyboard", "4", listenerName});
+				buttonEntries.push_back({"5", "keyboard", "5", listenerName});
+				buttonEntries.push_back({"6", "keyboard", "6", listenerName});
+				buttonEntries.push_back({"7", "keyboard", "7", listenerName});
+				buttonEntries.push_back({"8", "keyboard", "8", listenerName});
+				buttonEntries.push_back({"9", "keyboard", "9", listenerName});
+
+				// Special keys
+				buttonEntries.push_back({"Space", "keyboard", "Space", listenerName});
+				buttonEntries.push_back({"Enter", "keyboard", "Enter", listenerName});
+				buttonEntries.push_back({"Escape", "keyboard", "Escape", listenerName});
+				buttonEntries.push_back({"Tab", "keyboard", "Tab", listenerName});
+				buttonEntries.push_back({"Backspace", "keyboard", "Backspace", listenerName});
+				buttonEntries.push_back({"LeftShift", "keyboard", "LeftShift", listenerName});
+				buttonEntries.push_back({"RightShift", "keyboard", "RightShift", listenerName});
+				buttonEntries.push_back({"LeftControl", "keyboard", "LeftControl", listenerName});
+				buttonEntries.push_back({"RightControl", "keyboard", "RightControl", listenerName});
+				buttonEntries.push_back({"LeftAlt", "keyboard", "LeftAlt", listenerName});
+				buttonEntries.push_back({"RightAlt", "keyboard", "RightAlt", listenerName});
+
+				// Arrows
+				buttonEntries.push_back({"Up", "keyboard", "Up", listenerName});
+				buttonEntries.push_back({"Down", "keyboard", "Down", listenerName});
+				buttonEntries.push_back({"Left", "keyboard", "Left", listenerName});
+				buttonEntries.push_back({"Right", "keyboard", "Right", listenerName});
+
+				// Function keys
+				buttonEntries.push_back({"F1", "keyboard", "F1", listenerName});
+				buttonEntries.push_back({"F2", "keyboard", "F2", listenerName});
+				buttonEntries.push_back({"F3", "keyboard", "F3", listenerName});
+				buttonEntries.push_back({"F4", "keyboard", "F4", listenerName});
+				buttonEntries.push_back({"F5", "keyboard", "F5", listenerName});
+				buttonEntries.push_back({"F6", "keyboard", "F6", listenerName});
+				buttonEntries.push_back({"F7", "keyboard", "F7", listenerName});
+				buttonEntries.push_back({"F8", "keyboard", "F8", listenerName});
+				buttonEntries.push_back({"F9", "keyboard", "F9", listenerName});
+				buttonEntries.push_back({"F10", "keyboard", "F10", listenerName});
+				buttonEntries.push_back({"F11", "keyboard", "F11", listenerName});
+				buttonEntries.push_back({"F12", "keyboard", "F12", listenerName});
+
+				// Mouse buttons
+				buttonEntries.push_back({"MouseLeft", "mouse", "Left", listenerName});
+				buttonEntries.push_back({"MouseRight", "mouse", "Right", listenerName});
+				buttonEntries.push_back({"MouseMiddle", "mouse", "Middle", listenerName});
+				buttonEntries.push_back({"MouseButton4", "mouse", "Button4", listenerName});
+				buttonEntries.push_back({"MouseButton5", "mouse", "Button5", listenerName});
+				buttonEntries.push_back({"MouseButton6", "mouse", "Button6", listenerName});
+				buttonEntries.push_back({"MouseButton7", "mouse", "Button7", listenerName});
+				buttonEntries.push_back({"MouseButton8", "mouse", "Button8", listenerName});
+
+				// Vec2
+				std::vector<ProviderInputEntry>& vec2Entries = _inputEntries[typeid(InputVec2)];
+				vec2Entries.push_back({"MousePosition", "mouse", "position", listenerName});
+				vec2Entries.push_back({"MouseDelta", "mouse", "delta", listenerName});
+				vec2Entries.push_back({"MouseScroll", "mouse", "scroll", listenerName});
+			}
+
+			return _inputEntries;
 		}
 
 	}

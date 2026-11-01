@@ -10,6 +10,7 @@
 namespace GESA
 {
     class Engine;
+    class EngineConfigurator;
 
     namespace Containers
     {
@@ -21,6 +22,20 @@ namespace GESA
         class IGameObject;
         class Scene;
         class SceneManager;
+
+        struct SceneEntry
+        {
+            std::string name;
+            std::string path;
+            uint64_t buildIndex = 0;
+        };
+
+        struct ScenesConfig
+        {
+            uint64_t maxGoId = 0;
+            std::string sceneAlias;
+            std::vector<SceneEntry> scenes;
+        };
 
         class IActivable
         {
@@ -64,6 +79,7 @@ namespace GESA
         class IGameObject : public virtual IActivable
         {
             friend class Scene;
+            friend class SceneSerializer;
 
             public:
 
@@ -117,6 +133,7 @@ namespace GESA
         class ISceneSystem : public ISystem
         {
             friend class GESA::Engine;
+            friend class GESA::EngineConfigurator;
 
             public:
 
@@ -134,6 +151,9 @@ namespace GESA
 
                 virtual void unload() = 0;
 
+                virtual void saveScene(uint64_t bi) = 0;
+                virtual void saveScene(const std::string& name) = 0;
+
                 virtual IGameObject* instantiate(const std::string& name, uint64_t scene) = 0;
                 virtual void remove(IGameObject* go) = 0;
 
@@ -147,6 +167,8 @@ namespace GESA
                 virtual IScene* getScene(const std::string& name) = 0;
 
             protected:
+
+                virtual bool configure(ScenesConfig& config) = 0;
 
                 virtual IScene* createScene(const std::string& name,uint64_t bi) = 0;
                 virtual IScene* createScene(const std::string& name) = 0;
@@ -170,15 +192,14 @@ namespace GESA
                 }
         };
 
-        //IMPORTANT -> THIS MUST BE REPLACED WITH THE ACTUAL POOL SYSTEM the new Component factory
-        #define REGISTER_COMPONENT(ClassName, name, size) \
+        #define REGISTER_COMPONENT(ClassName, size) \
             static inline bool _regComp##ClassName = []() { \
                 ComponentRegistry::getLoaderMap()[std::type_index(typeid(ClassName))] = []() -> Containers::IPool* { \
                     return new Containers::Pool<ClassName, size>(); \
                 }; \
-                 NameFactory<IComponent>::registerType(name, std::type_index(typeid(ClassName)), [](void* mem) -> IComponent* {\
-                    if (mem) return new (mem) ClassName();\
-                    return new ClassName();\
+                NameFactory<IComponent>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void* mem) -> IComponent* { \
+                    if (mem) return new (mem) ClassName(); \
+                    return new ClassName(); \
                 }); \
                 return true; \
             }();

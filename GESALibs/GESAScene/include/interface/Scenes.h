@@ -35,6 +35,10 @@ namespace GESA
 				static void unloadAdditive(const std::string& name);
 				static void unload();
 
+				//Save
+				static void saveScene(uint64_t bi);
+				static void saveScene(const std::string& name);
+
 				//GameObjects
 				static IGameObject* instantiate(const std::string& name, uint64_t scene);
 				static void remove(IGameObject* go);

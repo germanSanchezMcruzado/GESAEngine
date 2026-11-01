@@ -35,6 +35,7 @@ namespace GESA
 			std::vector<std::pair<std::type_index, IComponent*>> localDeleteComps;
 
 			localDeleteGOs.swap(_pendingDeleteGameObjects);
+			localDeleteComps.swap(_pendingDeleteComponent);
 
 			// Queue components from deleted GOs
 			for (IGameObject* g : localDeleteGOs)
@@ -70,12 +71,12 @@ namespace GESA
 				GESA_ERROR("Scene '" << _name << "' hit safety limit processing pending component destroys");
 			}
 
-			//Update components 
+			//Update components
 			for (std::pair<const std::type_index, Containers::IPool*>& poolEntry : _componentsPool)
 			{
-				IComponent* component = static_cast<IComponent*>(poolEntry.second->first());
-				while (component != nullptr)
+				poolEntry.second->forEach([](void* ptr)
 				{
+					IComponent* component = static_cast<IComponent*>(ptr);
 					if (component->getActive())
 					{
 						if (!component->started())
@@ -83,10 +84,13 @@ namespace GESA
 							component->onStart();
 							component->setStarted();
 						}
-						component->onUpdate();
+						else
+						{
+							//with this we avoid starting AND updating in the same frame
+							component->onUpdate();
+						}
 					}
-					component = static_cast<IComponent*>(poolEntry.second->next());
-				}
+				});
 			}
 		}
 
@@ -94,12 +98,11 @@ namespace GESA
 		{
 			for (std::pair<const std::type_index, Containers::IPool*>& poolEntry : _componentsPool)
 			{
-				IComponent* component = static_cast<IComponent*>(poolEntry.second->first());
-				while (component != nullptr)
+				poolEntry.second->forEach([](void* ptr)
 				{
+					IComponent* component = static_cast<IComponent*>(ptr);
 					component->onDestroy();
-					component = static_cast<IComponent*>(poolEntry.second->next());
-				}
+				});
 				delete poolEntry.second;
 			}
 			_componentsPool.clear();
@@ -116,22 +119,20 @@ namespace GESA
 		// Activable
 		void Scene::onActivate()
 		{
-			IGameObject* g = static_cast<IGameObject*>(_gameObjects->first());
-			while (g != nullptr)
+			_gameObjects->forEach([this](void* ptr)
 			{
+				IGameObject* g = static_cast<IGameObject*>(ptr);
 				g->updateActive(this);
-				g = static_cast<IGameObject*>(_gameObjects->next());
-			}
+			});
 		}
 
 		void Scene::onDeactivate()
 		{
-			IGameObject* g = static_cast<IGameObject*>(_gameObjects->first());
-			while (g != nullptr)
+			_gameObjects->forEach([this](void* ptr)
 			{
+				IGameObject* g = static_cast<IGameObject*>(ptr);
 				g->updateActive(this);
-				g = static_cast<IGameObject*>(_gameObjects->next());
-			}
+			});
 		}
 
 		// IScene
@@ -150,10 +151,17 @@ namespace GESA
 			std::unordered_map<std::type_index, Containers::IPool*>::iterator poolIt = _componentsPool.find(type);
 			if (poolIt == _componentsPool.end()) return nullptr;
 
-			IComponent* comp = static_cast<IComponent*>(poolIt->second->first());
-			if (comp == nullptr) return nullptr;
+			IGameObject* result = nullptr;
+			poolIt->second->forEach([&result](void* ptr)
+			{
+				if (result == nullptr)
+				{
+					IComponent* comp = static_cast<IComponent*>(ptr);
+					result = comp->getGameObject();
+				}
+			});
 
-			return comp->getGameObject();
+			return result;
 		}
 
 		std::vector<IGameObject*> Scene::getGameObjectsOfType(const std::type_index& type)
@@ -163,12 +171,11 @@ namespace GESA
 			std::unordered_map<std::type_index, Containers::IPool*>::iterator poolIt = _componentsPool.find(type);
 			if (poolIt == _componentsPool.end()) return gos;
 
-			IComponent* component = static_cast<IComponent*>(poolIt->second->first());
-			while (component != nullptr)
+			poolIt->second->forEach([&gos](void* ptr)
 			{
+				IComponent* component = static_cast<IComponent*>(ptr);
 				gos.push_back(component->getGameObject());
-				component = static_cast<IComponent*>(poolIt->second->next());
-			}
+			});
 
 			return gos;
 		}
@@ -201,9 +208,16 @@ namespace GESA
 		{
 			if (go == nullptr)
 			{
-				GESA_WARNING("Scene::remove — null GameObject");
+				GESA_WARNING("Scene::removeGameObject null GameObject");
 				return;
 			}
+
+			if (std::find(_pendingDeleteGameObjects.begin(), _pendingDeleteGameObjects.end(), go) != _pendingDeleteGameObjects.end())
+			{
+				GESA_WARNING("Scene::removeGameObject skipping duplicated remove GameObject");
+				return;
+			}
+
 			_pendingDeleteGameObjects.push_back(go);
 		}
 
@@ -281,9 +295,17 @@ namespace GESA
 				return;
 			}
 
-			g->removeComponent(type);
+			std::vector<std::pair<std::type_index, IComponent*>>::iterator it = std::find(_pendingDeleteComponent.begin(), _pendingDeleteComponent.end(), std::pair<std::type_index, IComponent*>(type,comp));
+
+			if (it == _pendingDeleteComponent.end())
+			{
+				GESA_WARNING("Scene::removeComponent — skipping duplicated remove Component	");
+				return;
+			}
 
 			_pendingDeleteComponent.push_back(std::make_pair(type, comp));
+
+			g->getComponentsMap().erase(type); //we destroy it here to avoid loops and also the getComp will fail
 		}
 
 	}

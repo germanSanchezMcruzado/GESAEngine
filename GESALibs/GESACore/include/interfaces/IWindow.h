@@ -40,9 +40,9 @@ namespace GESA
 				virtual size_t  getNumberOfWindows() const = 0;
 		};
 
-		#define REGISTER_WINDOW_SYSTEM(ClassName, name) \
+		#define REGISTER_WINDOW_SYSTEM(ClassName) \
 			static inline bool _regWindow_##ClassName = []() { \
-				GESA::NameFactory<GESA::Rendering::IWindowSystem>::registerType(name, [](void * mem) { \
+				GESA::NameFactory<GESA::Rendering::IWindowSystem>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void * mem) -> GESA::Rendering::IWindowSystem* { \
 					if (mem) return new (mem) ClassName();\
 					return new ClassName();\
 				}); \

@@ -28,7 +28,7 @@ namespace GESA
 		{
 			glfwPollEvents();
 
-			for (auto it = _windows.begin(); it != _windows.end(); )
+			for (std::vector<GESAGLFWWindow*>::iterator it = _windows.begin(); it != _windows.end(); )
 			{
 				if ((*it)->shouldClose())
 				{
@@ -104,7 +104,7 @@ namespace GESA
 
 		void GLFWWindowSystem::removeWindow(const std::string& name)
 		{
-			for (auto it = _windows.begin(); it != _windows.end(); ++it)
+			for (std::vector<GESAGLFWWindow*>::iterator it = _windows.begin(); it != _windows.end(); ++it)
 			{
 				if ((*it)->getName() == name)
 				{

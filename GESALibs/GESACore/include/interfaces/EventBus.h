@@ -9,6 +9,7 @@ namespace GESA
 		/// <summary>
 		/// Class that  manages events and subscribers.
 		/// When someone publishs an event, every subscriber subscribes to it via callback
+        /// Note that subscribers only subscribe to events of T type which means they only hear what they want
 		/// </summary>
         class EventBus
         {

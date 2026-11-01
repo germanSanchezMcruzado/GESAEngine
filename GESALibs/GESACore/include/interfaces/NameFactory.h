@@ -16,10 +16,12 @@ namespace GESA
 			static void registerType(const std::string& name, CreatorFunc creator);
 			static T* create(const std::string& name, void* mem = nullptr);
 			static T* create(const std::type_index& type, void* mem = nullptr);
+			static const std::type_index* getTypeIndex(const std::string& name);
 
 		private:
 			static std::unordered_map<std::string, CreatorFunc>& getNameMap();
 			static std::unordered_map<std::type_index, CreatorFunc>& getTypeMap();
+			static std::unordered_map<std::string, std::type_index>& getNameToTypeMap();
 	};
 
 	template <typename T>
@@ -27,6 +29,7 @@ namespace GESA
 	{
 		getNameMap()[name] = creator;
 		getTypeMap()[type] = creator;
+		getNameToTypeMap().insert({name, type});
 	}
 
 	template <typename T>
@@ -38,7 +41,7 @@ namespace GESA
 	template <typename T>
 	T* NameFactory<T>::create(const std::string& name, void* mem)
 	{
-		auto it = getNameMap().find(name);
+		typename std::unordered_map<std::string, CreatorFunc>::iterator it = getNameMap().find(name);
 		if (it == getNameMap().end()) return nullptr;
 		return it->second(mem);
 	}
@@ -46,9 +49,17 @@ namespace GESA
 	template <typename T>
 	T* NameFactory<T>::create(const std::type_index& type, void* mem)
 	{
-		auto it = getTypeMap().find(type);
+		typename std::unordered_map<std::type_index, CreatorFunc>::iterator it = getTypeMap().find(type);
 		if (it == getTypeMap().end()) return nullptr;
 		return it->second(mem);
+	}
+
+	template <typename T>
+	const std::type_index* NameFactory<T>::getTypeIndex(const std::string& name)
+	{
+		typename std::unordered_map<std::string, std::type_index>::iterator it = getNameToTypeMap().find(name);
+		if (it == getNameToTypeMap().end()) return nullptr;
+		return &it->second;
 	}
 
 	template <typename T>
@@ -62,6 +73,13 @@ namespace GESA
 	std::unordered_map<std::type_index, typename NameFactory<T>::CreatorFunc>& NameFactory<T>::getTypeMap()
 	{
 		static std::unordered_map<std::type_index, CreatorFunc> map;
+		return map;
+	}
+
+	template <typename T>
+	std::unordered_map<std::string, std::type_index>& NameFactory<T>::getNameToTypeMap()
+	{
+		static std::unordered_map<std::string, std::type_index> map;
 		return map;
 	}
 }

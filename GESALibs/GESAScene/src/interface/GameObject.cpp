@@ -15,8 +15,7 @@ namespace GESA
 
 		IComponent* GameObject::addComponent(const std::type_index& type)
 		{
-			Scenes::addComponent(this, type);
-			return nullptr;
+			return Scenes::addComponent(this, type);
 		}
 
 		void GameObject::removeComponent(const std::type_index& type)
@@ -25,7 +24,6 @@ namespace GESA
 			if (it != _componentsMap.end())
 			{
 				Scenes::removeComponent(this, type);
-				_componentsMap.erase(it);
 			}
 		}
 

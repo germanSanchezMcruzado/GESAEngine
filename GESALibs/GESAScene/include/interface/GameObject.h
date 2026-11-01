@@ -39,6 +39,7 @@ namespace GESA
 			protected:
 
 				friend class Scene;
+				friend class SceneSerializer;
 
 				void setId(uint64_t id) override;
 				void setSceneId(uint64_t sceneId) override;

@@ -22,6 +22,8 @@ namespace GESA
 		class IFileSystem;
 	}
 
+	class EngineConfigurator;
+
 	class Engine : public ISystem
 	{
 		public:
@@ -36,6 +38,10 @@ namespace GESA
 			void onDestroy() override;
 
 		private:
+
+			friend class EngineConfigurator;
+
+			EngineConfigurator* _configurator;
 
 			Rendering::IWindowSystem* _windowSystem = nullptr;
 			Input::IInputSystem* _inputSystem = nullptr;

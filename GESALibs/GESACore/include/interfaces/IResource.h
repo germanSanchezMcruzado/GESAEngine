@@ -11,6 +11,7 @@
 namespace GESA
 {
     class Engine;
+    class EngineConfigurator;
 
     namespace Containers
     {
@@ -40,6 +41,7 @@ namespace GESA
 
         class IResourceSystem : public ISystem
         {
+            friend class GESA::EngineConfigurator;
             friend class GESA::Engine;
             friend class Resources;
 
@@ -79,6 +81,7 @@ namespace GESA
                     return map;
                 }
 
+                //function that creates all resource pools on the manager, this should be replaced to a manual creation in the manager to simplyf
                 static void executeAll()
                 {
                     for (std::pair<const std::string, std::function<void()>>& entry : getResourceMap())
@@ -95,15 +98,15 @@ namespace GESA
 
         #define REGISTER_LOADER(Type, ext, LoaderClass) \
             static inline bool _regLoader_##LoaderClass = []() { \
-                ResourceList::getLoaderMap()[std::string(typeid(Type).name()) + ext] = []() { \
+                ResourceList::getLoaderMap()[std::string(#Type) + ext] = []() { \
                     Resources::addResourceLoader<Type>(ext, new LoaderClass()); \
                 }; \
                 return true; \
             }();
 
-        #define REGISTER_RESOURCE_POOL(Type,ChunkSize) \
-            static inline  bool _regPool_##Type = []() { \
-                ResourceList::getResourceMap()[typeid(Type).name()] = []() { \
+        #define REGISTER_RESOURCE_POOL(Type, ChunkSize) \
+            static inline bool _regPool_##Type = []() { \
+                ResourceList::getResourceMap()[#Type] = []() { \
                     Resources::addResourcePool<Type>(new GESA::Containers::Pool<Type, ChunkSize>()); \
                 }; \
                 return true; \

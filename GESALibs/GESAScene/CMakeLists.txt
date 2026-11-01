@@ -4,6 +4,8 @@ project(GESAScene)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+find_package(nlohmann_json CONFIG REQUIRED)
+
 add_library( GESAScene
 	src/interface/Component.cpp
 	src/interface/GameObject.cpp
@@ -11,6 +13,7 @@ add_library( GESAScene
 	src/interface/Scenes.cpp
 	src/internal/Scene.cpp
 	src/internal/SceneManager.cpp
+	src/internal/SceneSerializer.cpp
 )
 
 add_library( GESAScene_EngineAccess INTERFACE)
@@ -29,4 +32,8 @@ target_include_directories(GESAScene PRIVATE
 
 target_link_libraries(GESAScene_EngineAccess INTERFACE GESAScene)
 
-target_link_libraries(GESAScene PUBLIC GESACore)
+target_link_libraries(GESAScene PRIVATE GESASerial)
+
+target_link_libraries(GESAScene PRIVATE nlohmann_json::nlohmann_json)
+
+target_link_libraries(GESAScene PUBLIC GESACore GESAIOS)

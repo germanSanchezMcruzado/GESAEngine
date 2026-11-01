@@ -1,6 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
 
+#include "types/InputVec2.h"
 #include "interfaces/Serializable.h"
 
 namespace GESA
@@ -14,8 +15,10 @@ namespace GESA
 			Vec2() : x(0.0f), y(0.0f) {}
 			Vec2(float x, float y) : x(x), y(y) {}
 			Vec2(const glm::vec2& v) : x(v.x), y(v.y) {}
+			Vec2(const Input::InputVec2& v) : x(v.x), y(v.y) {}
 
 			operator glm::vec2() const { return glm::vec2(x, y); }
+			operator Input::InputVec2() const { return Input::InputVec2(x, y); }
 
 			Vec2 operator+(const Vec2& o) const { return Vec2(glm::vec2(*this) + glm::vec2(o)); }
 			Vec2 operator-(const Vec2& o) const { return Vec2(glm::vec2(*this) - glm::vec2(o)); }

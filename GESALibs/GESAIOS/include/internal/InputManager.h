@@ -7,6 +7,7 @@
 namespace GESA
 {
 	class Engine;
+	class EngineConfigurator;
 
 	namespace Input
 	{
@@ -14,7 +15,7 @@ namespace GESA
 		/// Class that handles and caches inputs from input providers. 
 		/// IMPORTANT:
 		/// Inputs maps cannot collide in the same class type
-		/// you can only search all or 1 for each alias.
+		/// In case they collide the input will or the result as more than one state will collide in the same space
 		/// </summary>
 		class InputManager : public IInputSystem
 		{
@@ -29,46 +30,33 @@ namespace GESA
 				void registerProvider(const std::string& name, IInputProvider* provider) override;
 				void unregisterProvider(const std::string& name) override;
 
+				const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
+
+				const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) override;
+
 				IInputProvider* getProvider(const std::string& name) const override;
 
-				void registerAlias(const InputMapID& mapId) override;
-
-				const ButtonState& getButtonState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
-				const float& getAxisState(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
-				const Math::Vec2& getVec2State(const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
-				
-				ButtonState getButtonByAlias(const std::string& aliasName) override;
-
-				float getAxisByAlias(const std::string& aliasName) override;
-
-				Math::Vec2 getVec2ByAlias(const std::string& aliasName) override;
-
-				InputType stringToInputType(const std::string& name) override;
+				void registerAlias(const InputMapState& mapId,std::string& aliasName,std::type_index& type) override;
 
 			private:
 
 				friend class GESA::Engine;
+				friend class GESA::EngineConfigurator;
 
 				InputManager() = default;
 				~InputManager() = default;
 				InputManager(const InputManager&) = delete;
 				InputManager& operator=(const InputManager&) = delete;
 
-				void invalidateCachesForProvider(const std::string& providerName);
+				void providerChanged(const std::string& name);
 
-				void buildButtonCache(const std::string& aliasName);
-				void buildAxisCache(const std::string& aliasName);
-				void buildVec2Cache(const std::string& aliasName);
+				void deleteInputsForProvider(const std::string& name);
 
 				std::unordered_map<std::string, IInputProvider*> _inputProviders;
 
-				std::unordered_map<std::string, std::vector<InputMapID>> _buttonBindings;
-				std::unordered_map<std::string, std::vector<InputMapID>> _axisBindings;
-				std::unordered_map<std::string, std::vector<InputMapID>> _vec2Bindings;
+				std::unordered_map<std::type_index, std::unordered_map<std::string,std::vector<InputMapState>>> _inputMapsStates; //organized by types and aliases, in case the alias is the same they add to the same vector
 
-				std::unordered_map<std::string, CachedInput<ButtonState>> _buttonCache;
-				std::unordered_map<std::string, CachedInput<float>> _axisCache;
-				std::unordered_map<std::string, CachedInput<Math::Vec2>> _vec2Cache;
+				bool _inited = false;
 		};
 	}
 }
