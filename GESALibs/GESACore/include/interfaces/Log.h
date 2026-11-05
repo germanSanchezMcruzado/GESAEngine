@@ -10,7 +10,7 @@ namespace GESA
             VERBOSE,
             INFO,
             WARN,
-            ERROR,
+            ERR,
             NONE
         };
 
@@ -30,4 +30,4 @@ namespace GESA
 #define GESA_VERBOSE(msg) if (GESA::Logging::Log::getLevel() <= GESA::Logging::LogLevel::VERBOSE) std::cout << "[GESA VERBOSE] " << msg << std::endl
 #define GESA_LOG(msg) if (GESA::Logging::Log::getLevel() <= GESA::Logging::LogLevel::INFO) std::cout << "[GESA] " << msg << std::endl
 #define GESA_WARNING(msg) if (GESA::Logging::Log::getLevel() <= GESA::Logging::LogLevel::WARN) std::cout << "[GESA WARN] " << msg << std::endl
-#define GESA_ERROR(msg) if (GESA::Logging::Log::getLevel() <= GESA::Logging::LogLevel::ERROR) std::cerr << "[GESA ERROR] " << msg << std::endl
+#define GESA_ERROR(msg) if (GESA::Logging::Log::getLevel() <= GESA::Logging::LogLevel::ERR) std::cerr << "[GESA ERROR] " << msg << std::endl

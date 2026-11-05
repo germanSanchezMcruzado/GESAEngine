@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.20)
+project(GESAEditor)
+
+find_package(imgui CONFIG REQUIRED)
+find_package(glfw3 CONFIG REQUIRED)
+find_package(OpenGL REQUIRED)
+
+file(GLOB_RECURSE EDITOR_SOURCES "src/*.cpp")
+file(GLOB_RECURSE EDITOR_C_SOURCES "src/*.c")
+file(GLOB_RECURSE THIRD_SOURCES "third_party/*.cpp")
+file(GLOB_RECURSE THIRD_C_SOURCES "third_party/*.c")
+
+add_executable(GESAEditor
+	${EDITOR_SOURCES}
+	${EDITOR_C_SOURCES}
+	${THIRD_C_SOURCES}
+	${THIRD_SOURCES}
+)
+
+target_include_directories(GESAEditor PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}/include
+	${CMAKE_CURRENT_SOURCE_DIR}/third_party
+)
+
+target_link_libraries(GESAEditor PRIVATE
+	GESAEngine
+	GESAIOS_EngineAccess
+	GESAResource_EngineAccess
+	GESAGLFW_EngineAccess
+	GESAScene_EngineAccess
+	GESASerial_EngineAccess
+	imgui::imgui
+	glfw
+	OpenGL::GL
+)

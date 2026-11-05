@@ -33,6 +33,7 @@ namespace GESA
         struct ScenesConfig
         {
             uint64_t maxGoId = 0;
+            uint64_t defaultSceneIndex = -1;
             std::string sceneAlias;
             std::vector<SceneEntry> scenes;
         };

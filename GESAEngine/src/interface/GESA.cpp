@@ -12,7 +12,7 @@ namespace GESA
 
 		_engine = new Engine();
 
-		if (!_engine->configure("config.json"))
+		if (!_engine->configure("engine_config.json"))
 		{
 			GESA_ERROR("Engine failed to configure");
 			_engine->onDestroy();

@@ -61,6 +61,7 @@ namespace GESA
 				friend class GESA::Engine;
 
                 static uint64_t _globalSceneBuildingIndex;
+                static uint64_t _defaultBuildIndex;
 
 				SceneManager() = default;
 				~SceneManager() = default;

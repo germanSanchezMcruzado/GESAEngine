@@ -64,7 +64,7 @@ namespace GESA
 			if (level == "verbose") Logging::Log::setLevel(Logging::LogLevel::VERBOSE);
 			else if (level == "info") Logging::Log::setLevel(Logging::LogLevel::INFO);
 			else if (level == "warn") Logging::Log::setLevel(Logging::LogLevel::WARN);
-			else if (level == "error") Logging::Log::setLevel(Logging::LogLevel::ERROR);
+			else if (level == "error") Logging::Log::setLevel(Logging::LogLevel::ERR);
 		}
 
 		// Window system
@@ -140,6 +140,12 @@ namespace GESA
 				return false;
 			}
 
+			if (!engine["scenes"].contains("defaultSceneIndex"))
+			{
+				GESA_ERROR("Scenes config does not have a defaultScene index number");
+				return false;
+			}
+
 			std::string alias = engine["scenes"].value("alias", "scenes://");
 			std::string path = engine["scenes"].value("path", "scenes");
 
@@ -149,6 +155,7 @@ namespace GESA
 			Scene::ScenesConfig sceneConfig;
 
 			sceneConfig.maxGoId = engine["scenes"]["maxGoId"];
+			sceneConfig.defaultSceneIndex = engine["scenes"]["defaultSceneIndex"];
 
 			std::vector<Scene::SceneEntry> entries;
 			//We read all the saved scenes to load them

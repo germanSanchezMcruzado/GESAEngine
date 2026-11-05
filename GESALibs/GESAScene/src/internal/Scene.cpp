@@ -297,7 +297,7 @@ namespace GESA
 
 			std::vector<std::pair<std::type_index, IComponent*>>::iterator it = std::find(_pendingDeleteComponent.begin(), _pendingDeleteComponent.end(), std::pair<std::type_index, IComponent*>(type,comp));
 
-			if (it == _pendingDeleteComponent.end())
+			if (it != _pendingDeleteComponent.end())
 			{
 				GESA_WARNING("Scene::removeComponent — skipping duplicated remove Component	");
 				return;

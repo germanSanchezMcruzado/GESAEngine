@@ -231,7 +231,7 @@ namespace GESA
 
         std::string ResourceManager::makePathRelative(const std::string& path)
         {
-            return _resourcesAlias + "://" + path; //example --> assets://myimages/mypng.png  
+            return _resourcesAlias + path; //example --> assets://myimages/mypng.png  
         }
 
         bool ResourceManager::isLocalPath(const std::string& path)

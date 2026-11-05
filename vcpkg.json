@@ -1,5 +1,13 @@
 {
   "name": "gesaengine",
   "version": "0.1.0",
-  "dependencies": [ "glfw3", "glm", "nlohmann-json" ]
+  "dependencies": [
+    "glfw3",
+    "glm",
+    "nlohmann-json",
+    {
+      "name": "imgui",
+      "features": [ "docking-experimental", "glfw-binding", "opengl3-binding"]
+    }
+  ]
 }

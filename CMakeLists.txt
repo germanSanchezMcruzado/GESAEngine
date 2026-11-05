@@ -13,5 +13,4 @@ add_subdirectory(GESALibs/GESAResource)
 add_subdirectory(GESALibs/GESAGLFW)    
 
 add_subdirectory(GESAEngine) 
-
-add_subdirectory(GESATestApp)
+add_subdirectory(GESAEditor)

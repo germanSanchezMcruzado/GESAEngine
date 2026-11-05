@@ -12,11 +12,20 @@ namespace GESA
 	namespace Scene
 	{
 		uint64_t SceneManager::_globalSceneBuildingIndex = 1;
+		uint64_t SceneManager::_defaultBuildIndex = -1;
 
 		// ISystem
+		//Loads the default scene configured
 		void SceneManager::onInit()
 		{
-			GESA_VERBOSE("SceneManager initialized");
+			GESA_VERBOSE("SceneManager::onInit() - initialized, loading default scene");
+
+			load(_defaultBuildIndex);
+
+			if (!ensureLoaded(_defaultBuildIndex))
+			{
+				GESA_ERROR("SceneManager::onInit - could not load default scene");
+			}
 		}
 
 		void SceneManager::onUpdate()
@@ -347,7 +356,20 @@ namespace GESA
 		{
 			if (config.scenes.empty())
 			{
-				GESA_WARNING("SceneManager::configure - No scenes in config");
+				GESA_ERROR("SceneManager::configure - No scenes in config");
+				return false;
+			}
+
+			if (config.maxGoId < 0)
+			{
+				GESA_ERROR("SceneManager::configure - No valid maxGoId");
+				return false;
+			}
+
+			if (config.defaultSceneIndex < 0)
+			{
+				GESA_ERROR("SceneManager::configure - No valid scene bi");
+				return false;
 			}
 
 			_sceneAlias = config.sceneAlias;
@@ -377,6 +399,14 @@ namespace GESA
 			//Set counters to max + 1 so new creations don't collide
 			_globalSceneBuildingIndex = maxBi + 1;
 			Scene::_gId = config.maxGoId + 1;
+
+			if (_scenes.find(config.defaultSceneIndex) == _scenes.end())
+			{
+				GESA_ERROR("SceneManager::configure - Default scene build index is not assigned to an actual scene");
+				return false;
+			}
+
+			_defaultBuildIndex = config.defaultSceneIndex;
 
 			GESA_LOG("SceneManager::configure - Configured " << _scenePaths.size() << " scenes (maxBi: " << maxBi << ", maxGoId: " << config.maxGoId << ")");
 			return true;
