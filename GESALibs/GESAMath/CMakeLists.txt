@@ -25,7 +25,4 @@ if(ZERO_TO_ONE_DEPTH_PROJECTION)
 endif()
 
 target_link_libraries(GESAMath PUBLIC glm::glm)
-# Header-only dependency on GESACore for InputVec2.h conversion support
-target_include_directories(GESAMath PRIVATE 
-    ${CMAKE_CURRENT_SOURCE_DIR}/../GESACore/include
-)
+

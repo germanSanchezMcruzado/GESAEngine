@@ -7,7 +7,12 @@ namespace GESA
 	{
 		struct Vec4D
 		{
-			double x, y, z, w;
+			SERIALIZABLE(Vec4D)
+
+			PROPERTY(double, x, 0)
+			PROPERTY(double, y, 0)
+			PROPERTY(double, z, 0)
+			PROPERTY(double,w,0)
 
 			Vec4D() : x(0.0), y(0.0), z(0.0), w(0.0) {}
 			Vec4D(double x, double y, double z, double w) : x(x), y(y), z(z), w(w) {}
@@ -46,5 +51,7 @@ namespace GESA
 			static Vec4D zero() { return Vec4D(0.0, 0.0, 0.0, 0.0); }
 			static Vec4D one() { return Vec4D(1.0, 1.0, 1.0, 1.0); }
 		};
+
+		REGISTER_SERIALIZABLE(Vec4D)
 	}
 }

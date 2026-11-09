@@ -1,5 +1,7 @@
 #include "Scenes.h"
 #include "SceneManager.h"
+#include "GameObject.h"
+#include "Component.h"
 
 #include "interfaces/Log.h"
 
@@ -39,7 +41,7 @@ namespace GESA
 			return s_instance->getSceneName(bi);
 		}
 
-		IScene* Scenes::getScene(uint64_t bi)
+		Scene* Scenes::getScene(uint64_t bi)
 		{
 			if (!s_instance)
 			{
@@ -47,10 +49,10 @@ namespace GESA
 				return nullptr;
 			}
 
-			return s_instance->getScene(bi);
+			return (Scene*)s_instance->getScene(bi);
 		}
 
-		IScene* Scenes::getScene(const std::string& name)
+		Scene* Scenes::getScene(const std::string& name)
 		{
 			if (!s_instance)
 			{
@@ -58,7 +60,7 @@ namespace GESA
 				return nullptr;
 			}
 
-			return s_instance->getScene(name);
+			return (Scene*)s_instance->getScene(name);
 		}
 
 		// Scene loading
@@ -162,8 +164,19 @@ namespace GESA
 			s_instance->saveScene(name);
 		}
 
+		ScenesConfig Scenes::dumpConfig()
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::saveScene - Scene system not initialized");
+				return {};
+			}
+
+			return s_instance->dumpConfig();
+		}
+
 		// GameObjects
-		IGameObject* Scenes::instantiate(const std::string& name, uint64_t scene)
+		GameObject* Scenes::instantiate(const std::string& name, uint64_t scene)
 		{
 			if (!s_instance)
 			{
@@ -171,10 +184,10 @@ namespace GESA
 				return nullptr;
 			}
 
-			return s_instance->instantiate(name, scene);
+			return static_cast<GameObject*>(s_instance->instantiate(name, scene));
 		}
 
-		void Scenes::remove(IGameObject* go)
+		void Scenes::remove(GameObject* go)
 		{
 			if (!s_instance)
 			{
@@ -186,7 +199,7 @@ namespace GESA
 		}
 
 		// Components
-		IComponent* Scenes::addComponent(IGameObject* go, const std::type_index& type)
+		Component* Scenes::addComponent(GameObject* go, const std::type_index& type)
 		{
 			if (!s_instance)
 			{
@@ -194,10 +207,10 @@ namespace GESA
 				return nullptr;
 			}
 
-			return s_instance->addComponent(go, type);
+			return static_cast<Component*>(s_instance->addComponent(go, type));
 		}
 
-		void Scenes::removeComponent(IGameObject* go, const std::type_index& type)
+		void Scenes::removeComponent(GameObject* go, const std::type_index& type)
 		{
 			if (!s_instance)
 			{
@@ -209,7 +222,7 @@ namespace GESA
 		}
 
 		// Searches
-		IGameObject* Scenes::getGameObjectOfType(const std::type_index& type, uint64_t scene)
+		GameObject* Scenes::getGameObjectOfType(const std::type_index& type, uint64_t scene)
 		{
 			if (!s_instance)
 			{
@@ -217,10 +230,21 @@ namespace GESA
 				return nullptr;
 			}
 
-			return s_instance->getGameObjectOfType(type, scene);
+			return static_cast<GameObject*>(s_instance->getGameObjectOfType(type, scene));
 		}
 
-		std::vector<IGameObject*> Scenes::getGameObjectsOfType(const std::type_index& type, uint64_t scene)
+		GameObject* Scenes::getGameObject(const uint64_t goId, uint64_t scene)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getGameObject - Scene system not initialized");
+				return nullptr;
+			}
+
+			return static_cast<GameObject*>(s_instance->getGameObject(goId, scene));
+		}
+
+		std::vector<GameObject*> Scenes::getGameObjectsOfType(const std::type_index& type, uint64_t scene)
 		{
 			if (!s_instance)
 			{
@@ -228,7 +252,27 @@ namespace GESA
 				return {};
 			}
 
-			return s_instance->getGameObjectsOfType(type, scene);
+			std::vector<IGameObject*> raw = s_instance->getGameObjectsOfType(type, scene);
+			std::vector<GameObject*> result;
+			result.reserve(raw.size());
+
+			for (IGameObject* obj : raw)
+			{
+				result.push_back(static_cast<GameObject*>(obj));
+			}
+
+			return result;
 		}
+	
+		std::vector<GameObject*> Scenes::getAllGameObjects(uint64_t scene)
+		{
+			std::vector<IGameObject*> iObjects = s_instance->getAllGameObjects(scene);
+			std::vector<GameObject*> result;
+			result.reserve(iObjects.size());
+			for (IGameObject* obj : iObjects)
+				result.push_back(static_cast<GameObject*>(obj));
+			return result;
+		}
+
 	}
 }

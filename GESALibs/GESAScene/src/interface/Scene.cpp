@@ -13,6 +13,7 @@ namespace GESA
 		uint64_t Scene::_gId = 0;
 
 		// ISystem
+		//IMPORTANT THIS DOES NOT call objs on init, it is supposed to be called on create or update, this init is supposed to happen later
 		void Scene::onInit()
 		{
 			_gameObjects = new Containers::Pool<GameObject, 256>();
@@ -46,6 +47,7 @@ namespace GESA
 					localDeleteComps.push_back(std::make_pair(entry.first, entry.second));
 				}
 				_gameObjects->remove(g);
+				_cachedObjs.erase(g->getId());
 			}
 
 			// Destroy components — index loop because onDestroy may queue more
@@ -164,6 +166,20 @@ namespace GESA
 			return result;
 		}
 
+		IGameObject* Scene::getGameObject(const uint64_t goId)
+		{
+			IGameObject* result = nullptr;
+			
+			std::unordered_map<uint64_t, IGameObject*>::iterator it = _cachedObjs.find(goId);
+			
+			if (it != _cachedObjs.end())
+			{
+				result = it->second;
+			}
+
+			return result;
+		}
+
 		std::vector<IGameObject*> Scene::getGameObjectsOfType(const std::type_index& type)
 		{
 			std::vector<IGameObject*> gos;
@@ -196,6 +212,8 @@ namespace GESA
 			gameObject->setSceneId(_buildIndex);
 			gameObject->setName(name);
 			gameObject->setId(_gId++);
+
+			_cachedObjs[gameObject->getId()] = gameObject;
 
 			gameObject->updateActive(this);
 
@@ -307,6 +325,16 @@ namespace GESA
 
 			g->getComponentsMap().erase(type); //we destroy it here to avoid loops and also the getComp will fail
 		}
+	
+		std::vector<IGameObject*> Scene::getAllGameObjects()
+		{
+			std::vector<IGameObject*> result;
+			_gameObjects->forEach([&result](void* ptr)
+			{
+				result.push_back(static_cast<IGameObject*>(static_cast<GameObject*>(ptr)));
+			});
+			return result;
+		}
 
-	}
+}
 }

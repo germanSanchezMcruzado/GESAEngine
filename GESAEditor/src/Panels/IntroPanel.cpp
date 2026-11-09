@@ -10,7 +10,7 @@ namespace GESA
 {
 	namespace Editor
 	{
-		IntroPanel::IntroPanel() : EditorPanel("IntroPanel")
+		IntroPanel::IntroPanel() 
 		{
 
 		}
@@ -24,7 +24,7 @@ namespace GESA
 		{
 			ImGui::SetNextWindowPos(ImVec2(0, 0));
 			ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
-			ImGui::Begin(_name.c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoDocking);
+			ImGui::Begin("IntroPanel", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoDocking);
 
 			ImVec2 windowSize = ImGui::GetWindowSize();
 

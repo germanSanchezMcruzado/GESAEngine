@@ -3,6 +3,8 @@
 
 namespace GESA
 {
+	namespace Editor { class EditorRuntime; }
+
 	namespace Scene
 	{
 		/// <summary>
@@ -43,10 +45,15 @@ namespace GESA
                  void removeComponent(IGameObject* g, const std::type_index& type) override;
 
                  IGameObject* getGameObjectOfType(const std::type_index& type, uint64_t scene) override;
+                 IGameObject* getGameObject(const uint64_t goId, uint64_t scene) override;
                  std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type, uint64_t scene) override;
+                 std::vector<IGameObject*> getAllGameObjects(uint64_t scene) override;
+                 std::vector<IGameObject*> getAllGameObjects(const std::string& name) override;
 
                  IScene* getScene(uint64_t bi) override;
                  IScene* getScene(const std::string& name) override;
+
+                 ScenesConfig SceneManager::dumpConfig() override;
 
             protected:
 
@@ -59,6 +66,7 @@ namespace GESA
             private:
 
 				friend class GESA::Engine;
+				friend class GESA::Editor::EditorRuntime;
 
                 static uint64_t _globalSceneBuildingIndex;
                 static uint64_t _defaultBuildIndex;
@@ -81,12 +89,12 @@ namespace GESA
 
                 std::string _sceneAlias;                                        // virtual alias 
 
-                std::unordered_map<uint64_t, IScene*> _scenes;
-                std::unordered_map<std::string, uint64_t> _nameToIdMap;
+                std::unordered_map<uint64_t, IScene*> _scenes;                  //all LOADED or created scenes, the rest are registry
+                std::unordered_map<std::string, uint64_t> _nameToIdMap;         
                 std::unordered_map<std::string, std::string> _scenePaths;       // name -> file path
                 std::unordered_map<std::string, bool> _loadedScenes;            // name -> is loaded in memory?
                 std::unordered_map<uint64_t, std::string> _biToNameMap;         // buildIndex -> name (for pre-load bi lookups)
-                std::vector<IScene*> _activeScenes;
+                std::vector<IScene*> _activeScenes;                             //active scenes
 
 		};
 	}

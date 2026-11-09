@@ -18,7 +18,6 @@
 #endif
 
 #include "interfaces/Log.h"
-#include "interfaces/EventBus.h"
 #include "Editor/EditorState.h"
 #include "Editor/EditorApp.h"
 #include "Editor/EditorEvents.h"
@@ -31,7 +30,7 @@ namespace GESA
 {
 	namespace Editor
 	{
-		EditorApp::EditorApp() : IEditorSystem("EditorApp")
+		EditorApp::EditorApp()
 		{
 			GESA::Logging::Log::setLevel(GESA::Logging::LogLevel::VERBOSE);
 
@@ -73,16 +72,16 @@ namespace GESA
 			io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
 			//We subscribe to editor events
-			GESA::Event::EventBus::subscribe<ExitEditorEvent>([](const ExitEditorEvent& event) {
+			_exitEditorSId = GESA::Event::EventBus::subscribe<ExitEditorEvent>([](const ExitEditorEvent& event) {
 				EditorState::_running = false;
 			});
 
-			GESA::Event::EventBus::subscribe<CreateProjectEvent>([this](const CreateProjectEvent& event) {
+			_projectCreatedSId = GESA::Event::EventBus::subscribe<CreateProjectEvent>([this](const CreateProjectEvent& event) {
 				GESA_LOG("EditorApp - Create project: " << event.projectName << " at " << event.projectPath);
 				createProject(event.projectPath, event.projectName);
 			});
 
-			GESA::Event::EventBus::subscribe<OpenProjectEvent>([this](const OpenProjectEvent& event) {
+			_projectOpenedSId = GESA::Event::EventBus::subscribe<OpenProjectEvent>([this](const OpenProjectEvent& event) {
 				GESA_LOG("EditorApp - Open project: " << event.projectPath);
 				openProject(event.projectPath);
 			});
@@ -162,6 +161,15 @@ namespace GESA
 
 		void EditorApp::onDestroy()
 		{
+
+			//we remove the Subscriptions
+			GESA::Event::EventBus::unsubscribe<OpenProjectEvent>(_projectOpenedSId);
+			GESA::Event::EventBus::unsubscribe<CreateProjectEvent>(_projectCreatedSId);
+			GESA::Event::EventBus::unsubscribe<ExitEditorEvent>(_exitEditorSId);
+
+			//Shutdown runtime
+			_runtime.shutdown();
+
 			//Clean up the opened project if any
 			if (EditorState::_openedProject != nullptr)
 			{
@@ -265,6 +273,12 @@ namespace GESA
 				return;
 			}
 
+			if (!_runtime.start())
+			{
+				GESA_ERROR("EditorApp::openProject -> Runtime failed to start!");
+				return;
+			}
+
 			_introPanel->setVisible(false);
 
 			spawnPanels();
@@ -286,6 +300,12 @@ namespace GESA
 			}
 
 
+			if (!_runtime.start())
+			{
+				GESA_ERROR("EditorApp::createProject -> Runtime failed to start!");
+				return;
+			}
+
 			_introPanel->setVisible(false);
 
 			//now we read the registry and create all the panels
@@ -301,7 +321,6 @@ namespace GESA
 				EditorPanel* child = pair.second();
 				child->onInit();
 				addChild(child);
-
 			}
 		}
 	}

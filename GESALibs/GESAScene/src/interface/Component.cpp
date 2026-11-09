@@ -5,7 +5,7 @@ namespace GESA
 {
 	namespace Scene
 	{
-		IGameObject* Component::getGameObject() const
+		GameObject* Component::getGameObject() const
 		{
 			return _gameObject;
 		}

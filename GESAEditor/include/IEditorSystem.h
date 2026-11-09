@@ -6,10 +6,13 @@ namespace GESA
 {
 	namespace Editor
 	{
+		/// <summary>
+		/// Base class for all the editor gui elements, only important thing is that this class has children and init,draw and destroy methods (empty)
+		/// </summary>
 		class IEditorSystem
 		{
 			public:
-				IEditorSystem(const std::string& name);
+				IEditorSystem();
 				virtual ~IEditorSystem() = default;
 
 				virtual void onInit() = 0;
@@ -19,8 +22,6 @@ namespace GESA
 				virtual void addChild(IEditorSystem* child);
 				virtual void removeChild(IEditorSystem* child);
 
-				const std::string& getName() const;
-
 				bool isVisible() const;
 				void setVisible(bool visible);
 
@@ -28,7 +29,6 @@ namespace GESA
 				const std::vector<IEditorSystem*>& getChildren() const;
 
 			protected:
-				std::string _name;
 				bool _visible = true;
 				IEditorSystem* _parent = nullptr;
 				std::vector<IEditorSystem*> _children;

@@ -104,6 +104,8 @@ namespace GESA
 			using SelfType = ClassName;
 
 		#define _GET_MACRO(_1, _2, NAME, ...) NAME
+
+		//Macro that starts the serializable process, marks the base and derived types
 		#define SERIALIZABLE(...) _GET_MACRO(__VA_ARGS__, _SERIALIZABLE_2, _SERIALIZABLE_1)(__VA_ARGS__)
 
 		#define _REGISTER_SERIALIZABLE_1(ClassName) \
@@ -126,6 +128,8 @@ namespace GESA
 			}();
 
 		#define _GET_REG_SER_MACRO(_1, _2, NAME, ...) NAME
+
+		//this MUST go after serializable
 		#define REGISTER_SERIALIZABLE(...) _GET_REG_SER_MACRO(__VA_ARGS__, _REGISTER_SERIALIZABLE_2, _REGISTER_SERIALIZABLE_1)(__VA_ARGS__)
 
 		#define PROPERTY(Type, Name, Default) \

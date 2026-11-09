@@ -4,6 +4,7 @@
 #include "SceneSerializer.h"
 #include "Scene.h"
 #include "GameObject.h"
+#include "Transform.h"
 #include "Serial.h"
 #include "interfaces/Serializable.h"
 
@@ -79,14 +80,25 @@ namespace GESA
 				}
 			}
 
+			//now UPDATE ALL transforms
+			std::vector<IGameObject*> gos = scene->getAllGameObjects();
+			for (IGameObject* go : gos)
+			{
+				Transform* t = static_cast<Transform*>(go->getComponent(typeid(Transform)));
+				if (t) t->setup();
+			}
+
+			scene->setBuildIndex(input["bi"]);
+
 			GESA_LOG("SceneSerializer::deserialize — loaded " << gameObjects.size() << " GameObjects for scene '" << scene->getName() << "'");
 		}
 
 		nlohmann::json SceneSerializer::serialize(Scene* scene)
 		{
 			nlohmann::json output;
-
 			nlohmann::json gameObjectsJson = nlohmann::json::array();
+
+			output["bi"] = scene->getBuildIndex();
 
 			scene->_gameObjects->forEach([&gameObjectsJson, &scene](void* ptr)
 			{

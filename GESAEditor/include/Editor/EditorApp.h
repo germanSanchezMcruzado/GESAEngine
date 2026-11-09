@@ -1,6 +1,7 @@
 #pragma once
 #include "IEditorSystem.h"
-
+#include "Editor/EditorRuntime.h"
+#include "interfaces/EventBus.h"
 namespace GESA
 {
 	namespace Editor
@@ -37,6 +38,15 @@ namespace GESA
 
 
 				IntroPanel* _introPanel;
+				EditorRuntime _runtime;
+
+				Event::EventBus::SubscriptionID _projectOpenedSId;
+				Event::EventBus::SubscriptionID _exitEditorSId;
+				Event::EventBus::SubscriptionID _projectCreatedSId;
+
+				
+
+
 		};
 	}
 }

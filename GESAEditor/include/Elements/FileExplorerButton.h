@@ -4,6 +4,11 @@ namespace GESA
 {
 	namespace Editor
 	{
+		/// <summary>
+		/// Class derived from EditorElement that receives a path and a textureid (gl) and holds the logic of renaiming, deleting,clicking and double clicking files
+		/// All these events are handled through EventBus::Events
+		/// Holds the logic of renaming, deleting, dragging....
+		/// </summary>
 		class FileExplorerButton : public EditorElement
 		{
 			public:

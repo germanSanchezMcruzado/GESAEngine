@@ -9,7 +9,12 @@ namespace GESA
 	{
 		struct Quaternion
 		{
-			float x, y, z, w;
+			SERIALIZABLE(Quaternion)
+
+			PROPERTY(float, x, 0)
+			PROPERTY(float, y, 0)
+			PROPERTY(float, z, 0)
+			PROPERTY(float,w,0)
 
 			Quaternion() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
 			Quaternion(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
@@ -37,5 +42,7 @@ namespace GESA
 			static Quaternion slerp(const Quaternion& a, const Quaternion& b, float t) { return Quaternion(glm::slerp(glm::quat(a), glm::quat(b), t)); }
 			static Quaternion lerp(const Quaternion& a, const Quaternion& b, float t) { return Quaternion(glm::lerp(glm::quat(a), glm::quat(b), t)); }
 		};
+
+		REGISTER_SERIALIZABLE(Quaternion)
 	}
 }

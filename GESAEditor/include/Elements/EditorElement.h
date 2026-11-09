@@ -13,7 +13,7 @@ namespace GESA
 		class EditorElement : public IEditorSystem
 		{
 			public:
-				EditorElement(const std::string& name);
+				EditorElement();
 				virtual ~EditorElement() = default;
 
 				void onInit() override;

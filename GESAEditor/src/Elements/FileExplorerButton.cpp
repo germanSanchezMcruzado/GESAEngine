@@ -12,7 +12,7 @@ namespace GESA
 {
 	namespace Editor
 	{
-		FileExplorerButton::FileExplorerButton(const std::string& filePath, unsigned int textureId) : EditorElement("fileButton:" + filePath)
+		FileExplorerButton::FileExplorerButton(const std::string& filePath, unsigned int textureId)
 		{
 			_path = filePath;
 			_textureId = textureId;
@@ -37,6 +37,11 @@ namespace GESA
             else if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
             {
                 GESA::Event::EventBus::publish<FileSelectedEvent>({_path});
+            }
+
+            if (ImGui::IsItemHovered() && ImGui::IsKeyPressed(ImGuiKey_Delete))
+            {
+                GESA::Event::EventBus::publish<FileDeletedEvent>({_path});
             }
 
             if (ImGui::IsItemClicked(ImGuiMouseButton_Right))

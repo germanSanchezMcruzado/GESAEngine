@@ -10,7 +10,9 @@ namespace GESA
 	{
 		struct Vec2
 		{
-			float x, y;
+			SERIALIZABLE(Vec2)
+			PROPERTY(float, x, 0)
+			PROPERTY(float, y, 0)
 
 			Vec2() : x(0.0f), y(0.0f) {}
 			Vec2(float x, float y) : x(x), y(y) {}
@@ -52,5 +54,7 @@ namespace GESA
 			static Vec2 zero() { return Vec2(0.0f, 0.0f); }
 			static Vec2 one() { return Vec2(1.0f, 1.0f); }
 		};
+
+		REGISTER_SERIALIZABLE(Vec2)
 	}
 }

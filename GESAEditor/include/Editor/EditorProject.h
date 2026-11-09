@@ -4,6 +4,12 @@ namespace GESA
 {
 	namespace Editor
 	{
+		/// <summary>
+		/// Structure that contains the information of the project organization.
+		/// It is responsible of loading the project from a folder,and saving it to the system again
+		/// The regenerateProjectFiles dumps those states onto the different files ( to be sure everything is ok you should call parseFirst)
+		/// parseProjectFiles reads all the actual generates files and all te files information to the update the structure.
+		/// </summary>
 		class EditorProject
 		{
 			public:
@@ -20,6 +26,7 @@ namespace GESA
 				void parseProjectFiles();
 
 				const std::string& getProjectFolder();
+				const nlohmann::json& getEngineConfig() const;
 
 			private:
 				nlohmann::json _engineConfig;
@@ -27,7 +34,6 @@ namespace GESA
 				std::string _projectFolder;
 				std::string _projectName;
 				std::vector<std::string> _sourceCodeFiles;
-				std::vector<std::string> _scenesFiles;
 
 				bool _init = false;
 		};

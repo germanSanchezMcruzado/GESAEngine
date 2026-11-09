@@ -4,7 +4,7 @@ namespace GESA
 {
 	namespace Editor
 	{
-		EditorElement::EditorElement(const std::string& name) : IEditorSystem(name)
+		EditorElement::EditorElement()
 		{
 		}
 

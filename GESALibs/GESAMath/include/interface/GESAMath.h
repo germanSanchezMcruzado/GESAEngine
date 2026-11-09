@@ -9,3 +9,5 @@
 #include "../Vec2.h"
 #include "../Mat4D.h"
 #include "../Vec2D.h"
+#include "../Quaternion.h"
+#include "../QuaternionD.h"

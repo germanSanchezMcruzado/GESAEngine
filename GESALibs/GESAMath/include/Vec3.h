@@ -1,5 +1,6 @@
 #pragma once
 #include <glm/glm.hpp>
+#include "interfaces/Serializable.h"
 
 namespace GESA
 {
@@ -7,7 +8,11 @@ namespace GESA
 	{
 		struct Vec3
 		{
-			float x, y, z;
+			SERIALIZABLE(Vec3)
+
+			PROPERTY(float, x, 0)
+			PROPERTY(float, y, 0)
+			PROPERTY(float, z, 0)
 
 			Vec3() : x(0.0f), y(0.0f), z(0.0f) {}
 			Vec3(float x, float y, float z) : x(x), y(y), z(z) {}
@@ -51,5 +56,8 @@ namespace GESA
 			static Vec3 right() { return Vec3(1.0f, 0.0f, 0.0f); }
 			static Vec3 forward() { return Vec3(0.0f, 0.0f, -1.0f); }
 		};
+
+		REGISTER_SERIALIZABLE(Vec3)
+		
 	}
 }

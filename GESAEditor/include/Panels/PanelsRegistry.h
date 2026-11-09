@@ -9,6 +9,11 @@ namespace GESA
 {
     namespace Editor
     {
+        /// <summary>
+        /// Class that stores foreach std::type of panel a function that creates a new one, this is not used in a factory as the editor wont know all the panels
+        /// that exist (if the user modifies the editor with this  he does not need to touch anything)
+        /// these funcs are stored in a dict.
+        /// </summary>
         class PanelsRegistry
         {
             public:

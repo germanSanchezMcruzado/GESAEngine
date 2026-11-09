@@ -6,6 +6,8 @@
 #include "Scene.h"
 #include "SceneSerializer.h"
 
+#include "Transform.h"
+
 
 namespace GESA
 {
@@ -243,7 +245,10 @@ namespace GESA
 				return nullptr;
 			}
 
-			return s->instantiate(name);
+			IGameObject * gO = s->instantiate(name);
+			addComponent(gO, typeid(Transform));
+
+			return gO;
 		}
 
 		void SceneManager::remove(IGameObject* go)
@@ -316,6 +321,19 @@ namespace GESA
 			return s->getGameObjectOfType(type);
 		}
 
+		IGameObject* SceneManager::getGameObject(const uint64_t goId, uint64_t scene)
+		{
+			IScene* s = getScene(scene);
+
+			if (s == nullptr)
+			{
+				GESA_WARNING("SceneManager::getGameObject - Scene not found with buildIndex: " << scene);
+				return nullptr;
+			}
+
+			return s->getGameObject(goId);
+		}
+
 		std::vector<IGameObject*> SceneManager::getGameObjectsOfType(const std::type_index& type, uint64_t bi)
 		{
 			IScene* s = getScene(bi);
@@ -360,13 +378,13 @@ namespace GESA
 				return false;
 			}
 
-			if (config.maxGoId < 0)
+			if (config.maxGoId == UINT64_MAX)
 			{
 				GESA_ERROR("SceneManager::configure - No valid maxGoId");
 				return false;
 			}
 
-			if (config.defaultSceneIndex < 0)
+			if (config.defaultSceneIndex == UINT64_MAX)
 			{
 				GESA_ERROR("SceneManager::configure - No valid scene bi");
 				return false;
@@ -385,7 +403,7 @@ namespace GESA
 					continue;
 				}
 
-				if (entry.buildIndex > 0)
+				if (entry.buildIndex >= 0)
 				{
 					registerScene(entry.name, entry.path, entry.buildIndex);
 					if (entry.buildIndex > maxBi) maxBi = entry.buildIndex;
@@ -400,7 +418,7 @@ namespace GESA
 			_globalSceneBuildingIndex = maxBi + 1;
 			Scene::_gId = config.maxGoId + 1;
 
-			if (_scenes.find(config.defaultSceneIndex) == _scenes.end())
+			if (_biToNameMap.find(config.defaultSceneIndex) == _biToNameMap.end())
 			{
 				GESA_ERROR("SceneManager::configure - Default scene build index is not assigned to an actual scene");
 				return false;
@@ -410,6 +428,25 @@ namespace GESA
 
 			GESA_LOG("SceneManager::configure - Configured " << _scenePaths.size() << " scenes (maxBi: " << maxBi << ", maxGoId: " << config.maxGoId << ")");
 			return true;
+		}
+
+		ScenesConfig SceneManager::dumpConfig()
+		{
+			ScenesConfig config;
+			config.maxGoId = Scene::_gId;
+			config.defaultSceneIndex = _defaultBuildIndex;
+			config.sceneAlias = _sceneAlias;
+
+			for (const std::pair<const std::string, uint64_t>& entry : _nameToIdMap)
+			{
+				SceneEntry se;
+				se.name = entry.first;
+				se.buildIndex = entry.second;
+				se.path = _sceneAlias + entry.first + ".scene";
+				config.scenes.push_back(se);
+			}
+
+			return config;
 		}
 
 		//method to create an empty scene that has not been serialized and it has no id assigned
@@ -600,10 +637,18 @@ namespace GESA
 
 			//This scene was registered and has id and name
 			s->setName(name);
-			s->setBuildIndex(_nameToIdMap[name]);
 
 			_scenes[s->getBuildIndex()] = s;
 			_loadedScenes[name] = true;
+			
+			//when saving the bi is stored, it should be the same
+			if (s->getBuildIndex() != _nameToIdMap[name])
+			{
+				unloadScene(s);
+				GESA_WARNING("SceneManager::ensureLoaded - Scene loaded from file: " << name << " (buildIndex: " << s->getBuildIndex() << ") DOES NOT AGREE WITH THE config id map!!");
+				GESA_WARNING("SceneManager::ensureLoaded - Unloading scene!");
+				return false;
+			}
 
 			GESA_LOG("SceneManager::ensureLoaded - Scene loaded from file: " << name << " (buildIndex: " << s->getBuildIndex() << ")");
 			return true;
@@ -697,10 +742,21 @@ namespace GESA
 			delete s;
 
 			_scenes.erase(bi);
-			_nameToIdMap.erase(name);
+
 			_loadedScenes[name] = false;
 
 			GESA_LOG("SceneManager::unloadScene - Scene unloaded from memory: " << name << " (buildIndex: " << bi << ")");
 		}
+	
+		std::vector<IGameObject*> SceneManager::getAllGameObjects(uint64_t scene)
+		{
+			return _scenes[scene]->getAllGameObjects();
+		}
+
+		std::vector<IGameObject*> SceneManager::getAllGameObjects(const std::string& name)
+		{
+			return getAllGameObjects(getSceneId(name));
+		}
+
 	}
 }

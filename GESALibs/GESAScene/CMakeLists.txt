@@ -9,9 +9,10 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_library( GESAScene
 	src/interface/Component.cpp
 	src/interface/GameObject.cpp
+	src/interface/Transform.cpp
 	src/interface/Activable.cpp
 	src/interface/Scenes.cpp
-	src/internal/Scene.cpp
+	src/interface/Scene.cpp
 	src/internal/SceneManager.cpp
 	src/internal/SceneSerializer.cpp
 )
@@ -36,4 +37,4 @@ target_link_libraries(GESAScene PRIVATE GESASerial)
 
 target_link_libraries(GESAScene PRIVATE nlohmann_json::nlohmann_json)
 
-target_link_libraries(GESAScene PUBLIC GESACore GESAIOS)
+target_link_libraries(GESAScene PUBLIC GESACore GESAIOS GESAMath)

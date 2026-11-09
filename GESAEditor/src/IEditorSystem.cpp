@@ -5,8 +5,9 @@ namespace GESA
 {
 	namespace Editor
 	{
-		IEditorSystem::IEditorSystem(const std::string& name) : _name(name)
+		IEditorSystem::IEditorSystem()
 		{
+
 		}
 
 		void IEditorSystem::addChild(IEditorSystem* child)
@@ -46,11 +47,6 @@ namespace GESA
 
 			(*it)->_parent = nullptr;
 			_children.erase(it);
-		}
-
-		const std::string& IEditorSystem::getName() const
-		{
-			return _name;
 		}
 
 		bool IEditorSystem::isVisible() const

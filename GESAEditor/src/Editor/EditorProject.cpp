@@ -1,9 +1,10 @@
+#include <filesystem>
+#include <fstream>
+
 #include "Editor/EditorProject.h"
 #include "Editor/EditorState.h"
 #include "interfaces/Log.h"
-
-#include <filesystem>
-#include <fstream>
+#include "Scenes.h"
 
 namespace GESA
 {
@@ -120,7 +121,7 @@ namespace GESA
 
 			//we create the default empty scene
 			nlohmann::json defaultScene;
-			defaultScene["name"] = "default";
+			defaultScene["bi"] = 0;
 			defaultScene["gameObjects"] = nlohmann::json::array();
 
 			writeFile(projectPath + "/data/scenes/default.scene", defaultScene.dump(4));
@@ -129,13 +130,45 @@ namespace GESA
 			_sourceCodeFiles.clear();
 			_sourceCodeFiles.push_back("src/main.cpp");
 
-			_scenesFiles.clear();
-			_scenesFiles.push_back("data/scenes/default.scene");
-
 			_init = true;
 
 			//regenerate cmake and all project files
-			regenerateProjectFiles();
+			//Regenerate the CMakeLists.txt with all current source files
+			std::string enginePath = _editorConfig.value("enginePath", EditorState::getEnginePath());
+			std::string name = _projectName;
+
+			std::string cmake = std::string("cmake_minimum_required(VERSION 3.20)\n")
+				+ "project(" + name + ")\n\n"
+				+ std::string("add_subdirectory(\"") + enginePath + "\" engine_build)\n\n"
+				+ std::string("add_executable(") + name + "\n";
+
+			for (const std::string& src : _sourceCodeFiles)
+			{
+				std::string ext = std::filesystem::path(src).extension().string();
+				if (ext == ".cpp")
+				{
+					cmake += "    " + src + "\n";
+				}
+			}
+
+			cmake += ")\n\n"
+				+ std::string("target_include_directories(") + name + " PRIVATE\n"
+				+ "    ${CMAKE_CURRENT_SOURCE_DIR}/include\n"
+				+ ")\n\n"
+				+ std::string("target_link_libraries(") + name + " PRIVATE\n"
+				+ "    GESAEngine\n"
+				+ ")\n";
+
+			cmake += std::string("add_custom_command(TARGET ") + name + " POST_BUILD\n"
+			+ "    COMMAND ${CMAKE_COMMAND} -E copy_directory\n"
+			+ "        ${CMAKE_CURRENT_SOURCE_DIR}/data\n"
+			+ "        $<TARGET_FILE_DIR:" + name + ">/data\n"
+			+ "    COMMAND ${CMAKE_COMMAND} -E copy\n"
+			+ "        ${CMAKE_CURRENT_SOURCE_DIR}/engineConfig.json\n"
+			+ "        $<TARGET_FILE_DIR:" + name + ">/engineConfig.json\n"
+			+ ")\n";
+
+			writeFile(_projectFolder + "/CMakeLists.txt", cmake);
 
 			GESA_LOG("Project created: " << projectPath);
 			return true;
@@ -250,7 +283,7 @@ namespace GESA
 		}
 
 		//------ Parse ------
-
+		//this functions reads all the files the user created in the project, this DOES NOT read the config files, those shouldnever be touched by hand
 		void EditorProject::parseProjectFiles()
 		{
 			//Scan all source code files in src/ and include/
@@ -290,27 +323,11 @@ namespace GESA
 				}
 			}
 
-			//Scan all scene files in data/scenes/
-			_scenesFiles.clear();
-
-			std::string scenesPath = _projectFolder + "/data/scenes";
-			if (std::filesystem::exists(scenesPath))
-			{
-				for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(scenesPath))
-				{
-					if (entry.is_regular_file() && entry.path().extension() == ".scene")
-					{
-						std::filesystem::path relative = std::filesystem::relative(entry.path(), _projectFolder);
-						_scenesFiles.push_back(relative.string());
-					}
-				}
-			}
-
-			GESA_LOG("Parsed project: " << _sourceCodeFiles.size() << " source files, " << _scenesFiles.size() << " scenes");
+			GESA_LOG("Parsed project: " << _sourceCodeFiles.size() << " source files ");
 		}
 
 		//------ Regenerate ------
-
+		//dumps all the current project state into the files, THIS DOES NOT validate or parse the actual files
 		void EditorProject::regenerateProjectFiles()
 		{
 			if (!_init)
@@ -320,6 +337,26 @@ namespace GESA
 
 			//Rewrite the .gesa file
 			writeFile(_projectFolder + "/" + _projectName + ".gesa", _editorConfig.dump(4));
+
+			//Read the scene info availiable in the editor
+			Scene::ScenesConfig config = Scene::Scenes::dumpConfig();
+
+			//now write the config
+			_engineConfig["engine"]["scenes"]["maxGoId"] = config.maxGoId;
+			_engineConfig["engine"]["scenes"]["defaultSceneIndex"] = config.defaultSceneIndex;
+			_engineConfig["engine"]["scenes"]["alias"] = config.sceneAlias;
+
+			nlohmann::json scenesArray = nlohmann::json::array();
+			for (const GESA::Scene::SceneEntry& scene : config.scenes)
+			{
+				scenesArray.push_back({
+					{"bi", scene.buildIndex},
+					{"name", scene.name},
+					{"path", scene.path}
+				});
+			}
+
+			_engineConfig["engine"]["scenes"]["scenes"] = scenesArray;
 
 			//Rewrite the engineConfig.json
 			writeFile(_projectFolder + "/engineConfig.json", _engineConfig.dump(4));
@@ -363,5 +400,11 @@ namespace GESA
 
 			GESA_LOG("Project files regenerated for: " << name);
 		}
+
+		const nlohmann::json& EditorProject::getEngineConfig() const
+		{
+			return _engineConfig;
+		}
+
 	}
 }

@@ -1,17 +1,17 @@
 #pragma once
 #include "interfaces/IScene.h"
+#include "GameObject.h"
 #include "Activable.h"
 
 namespace GESA
 {
 	namespace Scene
 	{
-		class GameObject;
 
 		class Component : public IComponent, public Activable
 		{
 			public:
-                IGameObject* getGameObject() const override;
+                GameObject* getGameObject() const override;
 
 			protected:
 

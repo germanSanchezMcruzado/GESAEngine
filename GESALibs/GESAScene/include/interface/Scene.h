@@ -22,8 +22,10 @@ namespace GESA
 				uint64_t getBuildIndex() const override;
 				const std::string& getName() const override;
 
-				IGameObject* getGameObjectOfType(const std::type_index& type) override;
+				IGameObject* getGameObjectOfType(const std::type_index& type) override;				
+				IGameObject* getGameObject(const uint64_t id) override;
 				std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type) override;
+				std::vector<IGameObject*> getAllGameObjects() override;
 
 				IGameObject* instantiate(const std::string& name) override; //creates empty GO
 				void remove(IGameObject* go) override; //removes GO and its components
@@ -50,6 +52,7 @@ namespace GESA
 
 				std::unordered_map<std::type_index, Containers::IPool*> _componentsPool;
 				Containers::IPool*  _gameObjects;
+				std::unordered_map<uint64_t, IGameObject*> _cachedObjs;
 
 				uint64_t _buildIndex = 0;
 				std::string _name;

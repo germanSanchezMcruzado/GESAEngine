@@ -8,6 +8,7 @@
 namespace GESA
 {
     class Engine;
+	namespace Editor { class EditorRuntime; }
 
     namespace File
     {
@@ -39,6 +40,7 @@ namespace GESA
             private:
 
                 friend class GESA::Engine;
+				friend class GESA::Editor::EditorRuntime;
 
                 FileManager() = default;
                 ~FileManager() = default;

@@ -33,7 +33,7 @@ namespace GESA
         struct ScenesConfig
         {
             uint64_t maxGoId = 0;
-            uint64_t defaultSceneIndex = -1;
+            uint64_t defaultSceneIndex = UINT64_MAX;
             std::string sceneAlias;
             std::vector<SceneEntry> scenes;
         };
@@ -117,7 +117,9 @@ namespace GESA
                 virtual const std::string& getName() const = 0;
 
                 virtual IGameObject* getGameObjectOfType(const std::type_index& type) = 0;
+                virtual IGameObject* getGameObject(const uint64_t goId) = 0;
                 virtual std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type) = 0;
+                virtual std::vector<IGameObject*> getAllGameObjects() = 0;
 
                 virtual IGameObject* instantiate(const std::string& name) = 0;
                 virtual void remove(IGameObject* go) = 0;
@@ -162,10 +164,15 @@ namespace GESA
                 virtual void removeComponent(IGameObject* g, const std::type_index& type) = 0;
 
                 virtual IGameObject* getGameObjectOfType(const std::type_index& type, uint64_t scene) = 0;
+                virtual IGameObject* getGameObject(const uint64_t goId, uint64_t scene) = 0;
                 virtual std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type, uint64_t scene) = 0;
+                virtual std::vector<IGameObject*> getAllGameObjects(uint64_t scene) = 0;
+                virtual std::vector<IGameObject*> getAllGameObjects(const std::string& name) = 0;
 
                 virtual IScene* getScene(uint64_t bi) = 0;
                 virtual IScene* getScene(const std::string& name) = 0;
+
+                virtual ScenesConfig dumpConfig() = 0;
 
             protected:
 

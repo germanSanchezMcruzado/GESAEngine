@@ -15,7 +15,7 @@ namespace GESA
 		class EditorPanel : public IEditorSystem
 		{
 			public:
-				EditorPanel(const std::string& name);
+				EditorPanel();
 				virtual ~EditorPanel() = default;
 
 				void onInit() override;

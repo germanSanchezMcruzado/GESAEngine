@@ -1,13 +1,19 @@
 #pragma once
 #include <glm/glm.hpp>
 
+#include "interfaces/Serializable.h"
+
 namespace GESA
 {
 	namespace Math
 	{
 		struct Vec3D
 		{
-			double x, y, z;
+			SERIALIZABLE(Vec3D)
+
+			PROPERTY(double, x, 0)
+			PROPERTY(double, y, 0)
+			PROPERTY(double, z, 0)
 
 			Vec3D() : x(0.0), y(0.0), z(0.0) {}
 			Vec3D(double x, double y, double z) : x(x), y(y), z(z) {}
@@ -51,5 +57,7 @@ namespace GESA
 			static Vec3D right() { return Vec3D(1.0, 0.0, 0.0); }
 			static Vec3D forward() { return Vec3D(0.0, 0.0, -1.0); }
 		};
+
+		REGISTER_SERIALIZABLE(Vec3D)
 	}
 }

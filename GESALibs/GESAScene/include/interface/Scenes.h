@@ -8,10 +8,14 @@
 namespace GESA
 {
 	class Engine;
+	namespace Editor { class EditorRuntime; }
 
 	namespace Scene
 	{
 		class ISceneSystem;
+		class GameObject;
+		class Component;
+
 
 		/// <summary>
 		/// Facade class for the scene system, provides static access to scene management
@@ -23,8 +27,8 @@ namespace GESA
 				//Scene queries
 				static uint64_t getSceneId(const std::string& name);
 				static const std::string& getSceneName(uint64_t bi);
-				static IScene* getScene(uint64_t bi);
-				static IScene* getScene(const std::string& name);
+				static Scene* getScene(uint64_t bi);
+				static Scene* getScene(const std::string& name);
 
 				//Scene loading
 				static void load(uint64_t bi);
@@ -39,56 +43,62 @@ namespace GESA
 				static void saveScene(uint64_t bi);
 				static void saveScene(const std::string& name);
 
+				static ScenesConfig dumpConfig();
+
 				//GameObjects
-				static IGameObject* instantiate(const std::string& name, uint64_t scene);
-				static void remove(IGameObject* go);
+				static GameObject* instantiate(const std::string& name, uint64_t scene);
+				static void remove(GameObject* go);
 
 				//Components
-				static IComponent* addComponent(IGameObject* go, const std::type_index& type);
-				static void removeComponent(IGameObject* go, const std::type_index& type);
+				static Component* addComponent(GameObject* go, const std::type_index& type);
+				static void removeComponent(GameObject* go, const std::type_index& type);
 
 				template<typename T>
-				static T* addComponent(IGameObject* go);
+				static T* addComponent(GameObject* go);
 
 				template<typename T>
-				static void removeComponent(IGameObject* go);
+				static void removeComponent(GameObject* go);
 
 				//Searches
-				static IGameObject* getGameObjectOfType(const std::type_index& type, uint64_t scene);
-				static std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type, uint64_t scene);
+				static GameObject* getGameObjectOfType(const std::type_index& type, uint64_t scene);
+				static GameObject* getGameObject(const uint64_t goId, uint64_t scene);
+				static std::vector<GameObject*> getGameObjectsOfType(const std::type_index& type, uint64_t scene);
+				static std::vector<GameObject*> getAllGameObjects(uint64_t scene);
+				static std::vector<GameObject*> getAllGameObjects(const std::string& name);
 
 				template<typename T>
-				static IGameObject* getGameObjectOfType(uint64_t scene);
+				static GameObject* getGameObjectOfType(uint64_t scene);
 
 				template<typename T>
-				static std::vector<IGameObject*> getGameObjectsOfType(uint64_t scene);
+				static std::vector<GameObject*> getGameObjectsOfType(uint64_t scene);
 
 			private:
 				static void setInstance(ISceneSystem* system);
 
 				friend class GESA::Engine;
+				friend class GESA::Editor::EditorRuntime;
 		};
 
 		template<typename T>
-		T* Scenes::addComponent(IGameObject* go)
+		T* Scenes::addComponent(GameObject* go)
 		{
 			return static_cast<T*>(addComponent(go, std::type_index(typeid(T))));
 		}
 
 		template<typename T>
-		void Scenes::removeComponent(IGameObject* go)
+		void Scenes::removeComponent(GameObject* go)
 		{
 			removeComponent(go, std::type_index(typeid(T)));
 		}
 
 		template<typename T>
-		IGameObject* Scenes::getGameObjectOfType(uint64_t scene)
+		GameObject* Scenes::getGameObjectOfType(uint64_t scene)
 		{
 			return getGameObjectOfType(std::type_index(typeid(T)), scene);
 		}
 
 		template<typename T>
-		std::vector<IGameObject*> Scenes::getGameObjectsOfType(uint64_t scene)
+		std::vector<GameObject*> Scenes::getGameObjectsOfType(uint64_t scene)
 		{
 			return getGameObjectsOfType(std::type_index(typeid(T)), scene);
 		}
