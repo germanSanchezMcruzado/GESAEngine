@@ -1,19 +1,21 @@
 #pragma once
+#include <nlohmann/json.hpp>
+
+#include "interfaces/EventBus.h"
+#include "Editor/EditorEvents.h"
 
 namespace GESA
 {
-	namespace File { class FileManager; }
-	namespace Scene { class SceneManager; }
+	namespace File { class IFileSystem; }
+	namespace Scene { class ISceneSystem; }
 
 	namespace Editor
 	{
-		class EditorProject;
-
 		/// <summary>
 		/// Lightweight engine runtime for the editor.
-		/// Initializes only the systems needed to work with project data:
-		/// FileManager (file I/O with mount points) and SceneManager (scene loading/manipulation).
-		/// This is the editor's equivalent of Engine, without rendering, input or game loop.
+		/// Receives its configuration explicitly (engine config JSON + project folder)
+		/// instead of reaching into EditorState. Wraps FileManager and SceneManager.
+		/// dumpScenesConfig() exports current scene state as JSON for project saving.
 		/// </summary>
 		class EditorRuntime
 		{
@@ -21,22 +23,20 @@ namespace GESA
 				EditorRuntime() = default;
 				~EditorRuntime() = default;
 
-				/// Starts the runtime systems and configures them from the project's engineConfig.json
-				bool start();
-
-				/// Shuts down and frees all runtime systems
+				bool start(const nlohmann::json& engineConfig, const std::string& projectFolder);
 				void shutdown();
-
 				bool isRunning() const;
 
+				nlohmann::json dumpScenesConfig() const;
+
 			private:
+				bool configureSystems(const nlohmann::json& engineConfig, const std::string& projectFolder);
 
-				bool configure();
-
-				File::FileManager* _fileManager = nullptr;
-				Scene::SceneManager* _sceneManager = nullptr;
-
+				File::IFileSystem* _fileManager = nullptr;
+				Scene::ISceneSystem* _sceneManager = nullptr;
 				bool _running = false;
+
+				Event::EventBus::SubscriptionID _objectRemovedEvent;
 		};
 	}
 }

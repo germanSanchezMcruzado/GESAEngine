@@ -3,6 +3,9 @@
 
 #include "Elements/SceneHierarchyNode.h"
 #include "interfaces/EventBus.h"
+#include "Editor/EditorEvents.h"
+#include "Scenes.h"
+#include "Transform.h"
 
 
 namespace GESA
@@ -145,6 +148,7 @@ namespace GESA
 					evt.sceneIndex = _sceneIndex;
 					evt.goId = _gameObject->getId();
 					Event::EventBus::publish(evt);
+					return;
 				}
 
 				if (_gameObject->getComponent<Scene::Transform>()->getParent() != nullptr)
@@ -156,6 +160,7 @@ namespace GESA
 						evt.goId = _gameObject->getId();
 						evt.newParentGoId = UINT64_MAX;
 						Event::EventBus::publish(evt);
+						return;
 					}
 				}
 			}
@@ -198,6 +203,7 @@ namespace GESA
 		void SceneHierarchyNode::beginRename()
 		{
 			_renaming = true;
+			_renameFrames = 0;
 			std::strncpy(_renameBuffer, _gameObject->getName().c_str(), sizeof(_renameBuffer) - 1);
 			_renameBuffer[sizeof(_renameBuffer) - 1] = '\0';
 		}
@@ -205,10 +211,9 @@ namespace GESA
 		void SceneHierarchyNode::drawRenameInput()
 		{
 			ImGui::SetKeyboardFocusHere();
-			
+    
 			if (ImGui::InputText("##rename", _renameBuffer, sizeof(_renameBuffer), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
 			{
-				// Enter pressed — publish rename event
 				std::string newName(_renameBuffer);
 				if (!newName.empty() && newName != _gameObject->getName())
 				{
@@ -221,10 +226,14 @@ namespace GESA
 				_renaming = false;
 			}
 
-			// Cancel on Escape or click outside
-			if (ImGui::IsKeyPressed(ImGuiKey_Escape) || (!ImGui::IsItemActive() && !ImGui::IsItemFocused()))
+			_renameFrames++;
+
+			if (_renameFrames > 2)
 			{
-				_renaming = false;
+				if (ImGui::IsKeyPressed(ImGuiKey_Escape) || (!ImGui::IsItemActive() && !ImGui::IsItemFocused()))
+				{
+					_renaming = false;
+				}
 			}
 		}
 

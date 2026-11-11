@@ -1,3 +1,14 @@
+#ifdef _WIN32
+    #include <windows.h>      // GetModuleFileNameA, MAX_PATH
+#elif __linux__
+    #include <unistd.h>       // readlink
+    #include <limits.h>       // PATH_MAX
+#elif __APPLE__
+    #include <mach-o/dyld.h>  // _NSGetExecutablePath
+    #include <limits.h>       // PATH_MAX
+#endif
+
+
 #include "EngineConfigurator.h"
 #include "Engine.h"
 #include "interfaces/Time.h"
@@ -120,16 +131,24 @@ namespace GESA
 			}
 		}
 
-		// Resources
-		if (engine.contains("resources"))
-		{
-			std::string alias = engine["resources"].value("alias", "assets://");
-			std::string path = engine["resources"].value("path", "assets");
+		//File
+		#ifdef _WIN32
+			char buffer[MAX_PATH];
+			GetModuleFileNameA(NULL, buffer, MAX_PATH);
+		#elif __linux__
+			char buffer[PATH_MAX];
+			ssize_t len = readlink("/proc/self/exe", buffer, PATH_MAX);
+			buffer[len] = '\0';
+		#elif __APPLE__
+			char buffer[PATH_MAX];
+			uint32_t size = PATH_MAX;
+			_NSGetExecutablePath(buffer, &size);
+		#endif
 
-			File::File::mount(alias, path);
-			_engine->_resourceSystem->setResourcesAlias(alias);
-			GESA_VERBOSE("Resources mounted: " + alias + " -> " + path);
-		}
+		std::filesystem::path exePath(buffer);
+		std::string exeDir = exePath.parent_path().string();
+
+		_engine->_fileSystem->mount(exeDir);
 
 		//Scene
 		if (engine.contains("scenes"))
@@ -146,12 +165,6 @@ namespace GESA
 				return false;
 			}
 
-			std::string alias = engine["scenes"].value("alias", "scenes://");
-			std::string path = engine["scenes"].value("path", "scenes");
-
-			File::File::mount(alias, path);
-			GESA_VERBOSE("Scenes mounted: " + alias + " -> " + path);
-
 			Scene::ScenesConfig sceneConfig;
 
 			sceneConfig.maxGoId = engine["scenes"]["maxGoId"];
@@ -164,12 +177,10 @@ namespace GESA
 				Scene::SceneEntry entry;
 				entry.buildIndex = jEntry.value("bi",0);
 				entry.name = jEntry.value("name", "unnamed");
-				entry.path = jEntry.value("path", alias + "unnamed.scene");
+				entry.path = jEntry.value("path","unnamed.scene");
 				entries.push_back(entry);
 				GESA_VERBOSE("Registering scene with name" << entry.name << " and path " << entry.path << " with bi " << entry.buildIndex);
 			}
-
-			sceneConfig.sceneAlias = alias;
 			sceneConfig.scenes = entries;
 
 			if (!_engine->_sceneSystem->configure(sceneConfig))

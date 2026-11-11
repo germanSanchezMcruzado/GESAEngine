@@ -1,32 +1,33 @@
 #pragma once
 #include "Elements/EditorElement.h"
-#include "Editor/EditorEvents.h"
-
-#include "Scenes.h"
-#include "Transform.h"
+#include <string>
+#include <vector>
 
 namespace GESA
 {
+	namespace Scene { class GameObject; }
+
 	namespace Editor
 	{
 		/// <summary>
-		/// Class derived from EditorElement that receives a gameobject and replicates it owns childs independently
-		/// Functions using imguis and calling scene events
+		/// Tree node for the scene hierarchy panel.
+		/// Receives a GameObject pointer and replicates its transform children recursively.
+		/// Root nodes (no GameObject) represent a scene by name.
 		/// </summary>
 		class SceneHierarchyNode : public EditorElement
 		{
 			public:
 				SceneHierarchyNode(Scene::GameObject* gameObject, uint64_t sceneIndex);
-				SceneHierarchyNode(const std::string& sceneName, uint64_t sceneIndex); 
+				SceneHierarchyNode(const std::string& sceneName, uint64_t sceneIndex);
 				virtual ~SceneHierarchyNode() = default;
 
 				void onInit() override;
-				std::vector<SceneHierarchyNode*>& getChildren() { return _children; }
 				void onDraw() override;
 				void onDestroy() override;
 
-			private :
+				std::vector<SceneHierarchyNode*>& getChildren() { return _children; }
 
+			private:
 				void drawContextMenu();
 				void handleDragDrop();
 				void beginRename();
@@ -39,6 +40,7 @@ namespace GESA
 				bool _selected;
 				bool _renaming;
 				char _renameBuffer[256];
+				int _renameFrames = 0;
 		};
 	}
 }

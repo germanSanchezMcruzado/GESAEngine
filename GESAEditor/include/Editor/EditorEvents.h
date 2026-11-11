@@ -6,7 +6,8 @@ namespace GESA
 	namespace Editor
 	{
 
-		//Introduction
+		// ---- Introduction ----
+
 		struct CreateProjectEvent
 		{
 			std::string projectPath;
@@ -20,10 +21,20 @@ namespace GESA
 
 		struct ExitEditorEvent
 		{
-
 		};
 
-		//File inspector
+		// ---- Project lifecycle ----
+
+		struct SaveProjectEvent
+		{
+		};
+
+		struct ProjectStructureChangedEvent
+		{
+		};
+
+		// ---- File explorer ----
+
 		struct FileDoubleClickedEvent
 		{
 			std::string filePath;
@@ -70,8 +81,8 @@ namespace GESA
 		{
 		};
 
-	
-		//Scene hierarchy
+		// ---- Scene hierarchy ----
+
 		struct ObjectCreateEvent
 		{
 			uint64_t sceneIndex;

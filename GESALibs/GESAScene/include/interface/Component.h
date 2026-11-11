@@ -18,11 +18,15 @@ namespace GESA
 				bool started() override;
 				bool setStarted() override;
 
+				bool awaked() override;
+				bool setAwaked() override;
+
                 void setGameObject(IGameObject* gameObject) override;
 
 				GameObject* _gameObject;
 
 				bool _started = false;
+				bool _awaked = false;
 		};
 	}
 }

@@ -25,5 +25,16 @@ namespace GESA
 			_started = true;
 			return true;
 		}
+
+		bool Component::awaked()
+		{
+			return _awaked;
+		}
+
+		bool Component::setAwaked()
+		{
+			_awaked = true;
+			return true;
+		}
 	}
 }

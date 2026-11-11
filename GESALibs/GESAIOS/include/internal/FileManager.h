@@ -27,8 +27,8 @@ namespace GESA
                 void onUpdate() override; // update internal state each frame
                 void onDestroy() override;    // release resources 
 
-                void mount(const std::string& alias, const std::string& realPath) override;
-                void unmount(const std::string& alias) override;
+                void mount(const std::string& dirPath) override;
+
 
                 FileHandle open(const std::string& path, FileMode mode = FileMode::READ, bool forceCreate = false) override;
                 void close(FileHandle handle) override;
@@ -42,6 +42,10 @@ namespace GESA
                 friend class GESA::Engine;
 				friend class GESA::Editor::EditorRuntime;
 
+                
+                bool isAbsolute(const std::string& path) const;
+                bool toRelative(const std::string& absolutePath, std::string& outRelative) const;
+
                 FileManager() = default;
                 ~FileManager() = default;
                 FileManager(const FileManager&) = delete;
@@ -54,11 +58,11 @@ namespace GESA
                     FileMode mode;
                 };
 
-                void resolvePath(std::string& path) const;
+                bool resolvePath(std::string& path) const;
 
                 uint64_t _nextId = 0;
 
-                std::unordered_map<std::string, std::string> _mountedPaths;
+                std::string _mountedPath;
                 std::unordered_map<uint64_t, OpenFile> _openFiles;
         };
     }

@@ -5,7 +5,6 @@
 
 #include "Panels/SceneHierarchyPanel.h"
 #include "Editor/EditorEvents.h"
-#include "Editor/EditorState.h"
 #include "Scene.h"
 #include "Scenes.h"
 #include "Transform.h"
@@ -52,10 +51,6 @@ namespace GESA
 			});
 
 			_deleteSubId = Event::EventBus::subscribe<ObjectDeleteEvent>([this](ObjectDeleteEvent event) {
-				Scene::GameObject* go = Scene::Scenes::getGameObject(event.goId, event.sceneIndex);
-				if (go == nullptr) return;
-
-				Scene::Scenes::remove(go);
 				_pendingRebuild = true;
 				_pendingRebuildScene = event.sceneIndex;
 			});
@@ -228,9 +223,10 @@ namespace GESA
 				Scene::Scenes::saveScene(entry.first);
 			}
 
-			EditorState::getOpenedProject()->regenerateProjectFiles();
+			Event::EventBus::publish<SaveProjectEvent>({});
 
 			GESA_LOG("All scenes saved");
 		}
+
 	}
 }

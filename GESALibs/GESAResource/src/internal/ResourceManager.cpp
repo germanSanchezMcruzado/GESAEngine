@@ -6,6 +6,7 @@ namespace GESA
 {
     namespace Resource
     {
+        //loads the resource, assuming either local from file system NOT absolute
         IResource* ResourceManager::loadResource(const std::type_index& typeIndex, const std::string& path)
         {
             GESA_VERBOSE("Loading resource: " + path + " (type: " + std::string(typeIndex.name()) + ")");
@@ -40,16 +41,14 @@ namespace GESA
                 return nullptr;
             }
 
-            std::string relativePath = makePathRelative(path);
-
             //check if this resource was already loaded
             std::unordered_map<std::type_index, std::unordered_map<std::string, IResource*>>::iterator loadedTypeIt = _loadedResources.find(typeIndex);
             if (loadedTypeIt != _loadedResources.end())
             {
-                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(relativePath);
+                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(path);
                 if (loadedIt != loadedTypeIt->second.end())
                 {
-                    GESA_VERBOSE("Resource already loaded, returning cached: " + relativePath);
+                    GESA_VERBOSE("Resource already loaded, returning cached: " + path);
                     //this resource was already loaded, just return the pointer
                     return loadedIt->second;
                 }
@@ -57,38 +56,38 @@ namespace GESA
 
             //this resource was not loaded, allocate memory in the pool
             void* mem = poolIt->second->allocate();
-            GESA_VERBOSE("Allocated memory in pool for: " + relativePath);
+            GESA_VERBOSE("Allocated memory in pool for: " + path);
 
             //load the file from disk
-            File::FileHandle file = File::File::open(_resourcesAlias + "://" + relativePath);
+            File::FileHandle file = File::File::open(path);
             File::FileReadResult result = File::File::read(file);
             File::File::close(file);
 
             //check if the file was read successfully
             if (!result.succeeded())
             {
-                GESA_ERROR("Failed to read file from disk: " + relativePath);
+                GESA_ERROR("Failed to read file from disk: " + path);
                 poolIt->second->free(mem);
                 return nullptr;
             }
 
-            GESA_VERBOSE("File read successfully: " + relativePath + " (" + std::to_string(result.data.size()) + " bytes)");
+            GESA_VERBOSE("File read successfully: " + path + " (" + std::to_string(result.data.size()) + " bytes)");
 
             //pass the raw data to the loader so it builds the resource in the allocated memory
             if (!loaderIt->second->load(result.data, mem))
             {
-                GESA_ERROR("Loader failed to build resource: " + relativePath + " (extension: " + extension + ")");
+                GESA_ERROR("Loader failed to build resource: " + path + " (extension: " + extension + ")");
                 poolIt->second->free(mem);
                 return nullptr;
             }
 
             //register the resource in the loaded resources map
-            _loadedResources[typeIndex][relativePath] = static_cast<IResource*>(mem);
+            _loadedResources[typeIndex][path] = static_cast<IResource*>(mem);
 
             poolIt->second->markActive(mem);
 
-            GESA_VERBOSE("Resource loaded: " + relativePath + " (type: " + std::string(typeIndex.name()) + ")");
-            return _loadedResources[typeIndex][relativePath];
+            GESA_VERBOSE("Resource loaded: " + path + " (type: " + std::string(typeIndex.name()) + ")");
+            return _loadedResources[typeIndex][path];
         }
 
         IResource* ResourceManager::getResource(const std::type_index& typeIndex, const std::string& path)
@@ -99,20 +98,18 @@ namespace GESA
                 return nullptr;
             }
 
-            std::string relativePath = makePathRelative(path);
-
             std::unordered_map<std::type_index, std::unordered_map<std::string, IResource*>>::iterator loadedTypeIt = _loadedResources.find(typeIndex);
             if (loadedTypeIt != _loadedResources.end())
             {
-                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(relativePath);
+                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(path);
                 if (loadedIt != loadedTypeIt->second.end())
                 {
-                    GESA_VERBOSE("Resource found: " + relativePath);
+                    GESA_VERBOSE("Resource found: " + path);
                     return loadedIt->second;
                 }
             }
 
-            GESA_VERBOSE("Resource not found: " + relativePath);
+            GESA_VERBOSE("Resource not found: " + path);
             return nullptr;
         }
 
@@ -131,22 +128,20 @@ namespace GESA
                 return;
             }
 
-            std::string relativePath = makePathRelative(path);
-
             std::unordered_map<std::type_index, std::unordered_map<std::string, IResource*>>::iterator loadedTypeIt = _loadedResources.find(typeIndex);
             if (loadedTypeIt != _loadedResources.end())
             {
-                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(relativePath);
+                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(path);
                 if (loadedIt != loadedTypeIt->second.end())
                 {
                     poolIt->second->remove(static_cast<void*>(loadedIt->second));
                     loadedTypeIt->second.erase(loadedIt);
-                    GESA_VERBOSE("Resource removed: " + relativePath + " (type: " + std::string(typeIndex.name()) + ")");
+                    GESA_VERBOSE("Resource removed: " + path + " (type: " + std::string(typeIndex.name()) + ")");
                     return;
                 }
             }
 
-            GESA_WARNING("Resource not found for removal: " + relativePath);
+            GESA_WARNING("Resource not found for removal: " + path);
         }
 
         void ResourceManager::addResourceLoader(const std::type_index& typeIndex, const std::string& extension, IResourceLoader* loader)
@@ -188,12 +183,6 @@ namespace GESA
             _resourcePools.erase(typeIndex);
         }
 
-        void ResourceManager::setResourcesAlias(const std::string& path)
-        {
-            GESA_VERBOSE("Resources alias set to: " + path);
-            _resourcesAlias = path;
-        }
-
         void ResourceManager::onInit()
         {
             GESA_VERBOSE("ResourceManager initialized");
@@ -224,14 +213,7 @@ namespace GESA
             //clear loaders (not owned, don't delete)
             _resourceLoaders.clear();
 
-            _resourcesAlias.clear();
-
             GESA_VERBOSE("ResourceManager destroyed");
-        }
-
-        std::string ResourceManager::makePathRelative(const std::string& path)
-        {
-            return _resourcesAlias + path; //example --> assets://myimages/mypng.png  
         }
 
         bool ResourceManager::isLocalPath(const std::string& path)

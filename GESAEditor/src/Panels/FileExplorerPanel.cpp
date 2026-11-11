@@ -11,6 +11,8 @@
 #include "Editor/EditorState.h"
 #include "Editor/EditorEvents.h"
 #include "interfaces/Log.h"
+#include "Editor/EditorProject.h"
+#include <nlohmann/json.hpp>
 
 namespace GESA
 {
@@ -99,8 +101,7 @@ namespace GESA
                 std::filesystem::rename(oldPath, newPath);
                 GESA_LOG("Renamed: " << event.path << " -> " << newPath.string());
                 refreshFolder();
-                EditorState::getOpenedProject()->parseProjectFiles();
-                EditorState::getOpenedProject()->regenerateProjectFiles();
+                Event::EventBus::publish<ProjectStructureChangedEvent>({});
             });
 
             _fileDeletedSId = GESA::Event::EventBus::subscribe<FileDeletedEvent>([this](const FileDeletedEvent& event)
@@ -108,8 +109,7 @@ namespace GESA
                 std::filesystem::remove_all(event.filePath);
                 GESA_LOG("Deleted: " << event.filePath);
                 refreshFolder();
-                EditorState::getOpenedProject()->parseProjectFiles();
-                EditorState::getOpenedProject()->regenerateProjectFiles();
+                Event::EventBus::publish<ProjectStructureChangedEvent>({});
             });
 
             _fileSelectedSId = GESA::Event::EventBus::subscribe<FileSelectedEvent>([this](const FileSelectedEvent& event)
@@ -227,8 +227,7 @@ namespace GESA
                     }
 
                     refreshFolder();
-                    EditorState::getOpenedProject()->parseProjectFiles();
-                    EditorState::getOpenedProject()->regenerateProjectFiles();
+                    Event::EventBus::publish<ProjectStructureChangedEvent>({});
                     ImGui::CloseCurrentPopup();
                 }
 

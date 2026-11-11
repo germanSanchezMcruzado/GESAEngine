@@ -1,6 +1,7 @@
 #include "Scene.h"
 #include "GameObject.h"
 #include "Component.h"
+#include "Transform.h"
 
 #include "containers/Pool.h"
 #include "interfaces/NameFactory.h"
@@ -32,46 +33,7 @@ namespace GESA
 		{
 			//Process pending deletes
 
-			std::vector<IGameObject*> localDeleteGOs;
-			std::vector<std::pair<std::type_index, IComponent*>> localDeleteComps;
-
-			localDeleteGOs.swap(_pendingDeleteGameObjects);
-			localDeleteComps.swap(_pendingDeleteComponent);
-
-			// Queue components from deleted GOs
-			for (IGameObject* g : localDeleteGOs)
-			{
-				std::unordered_map<std::type_index, IComponent*>& compMap = g->getComponentsMap();
-				for (std::pair<const std::type_index, IComponent*>& entry : compMap)
-				{
-					localDeleteComps.push_back(std::make_pair(entry.first, entry.second));
-				}
-				_gameObjects->remove(g);
-				_cachedObjs.erase(g->getId());
-			}
-
-			// Destroy components — index loop because onDestroy may queue more
-			int safetyLimit = 40000;
-			for (size_t i = 0; i < localDeleteComps.size() && safetyLimit > 0; ++i, --safetyLimit)
-			{
-				std::pair<std::type_index, IComponent*>& entry = localDeleteComps[i];
-				entry.second->onDestroy();
-				_componentsPool[entry.first]->remove(entry.second);
-
-				if (!_pendingDeleteComponent.empty())
-				{
-					for (std::pair<std::type_index, IComponent*>& p : _pendingDeleteComponent)
-					{
-						localDeleteComps.push_back(p);
-					}
-					_pendingDeleteComponent.clear();
-				}
-			}
-
-			if (safetyLimit <= 0)
-			{
-				GESA_ERROR("Scene '" << _name << "' hit safety limit processing pending component destroys");
-			}
+			processPendingDelete();
 
 			//Update components
 			for (std::pair<const std::type_index, Containers::IPool*>& poolEntry : _componentsPool)
@@ -81,14 +43,19 @@ namespace GESA
 					IComponent* component = static_cast<IComponent*>(ptr);
 					if (component->getActive())
 					{
-						if (!component->started())
+						if (!component->awaked())
+						{
+							component->onAwake();
+							component->setAwaked();
+						}
+						else if (!component->started())
 						{
 							component->onStart();
 							component->setStarted();
 						}
 						else
 						{
-							//with this we avoid starting AND updating in the same frame
+							//with this we avoid starting or awaking AND updating in the same frame
 							component->onUpdate();
 						}
 					}
@@ -103,7 +70,10 @@ namespace GESA
 				poolEntry.second->forEach([](void* ptr)
 				{
 					IComponent* component = static_cast<IComponent*>(ptr);
-					component->onDestroy();
+					if (component->awaked())
+					{
+						component->onDestroy();
+					}
 				});
 				delete poolEntry.second;
 			}
@@ -222,6 +192,41 @@ namespace GESA
 			return gameObject;
 		}
 
+		//CALLED ONLY BY SERIALIZER/DESERIALIZER
+		IGameObject* Scene::instantiate(const std::string& name, uint64_t id)
+		{
+			if (_cachedObjs.find(id) != _cachedObjs.end())
+			{
+				GESA_ERROR("Scene::instantiate — duplicate id " << id << " for GameObject '" << name << "'");
+				return nullptr;
+			}
+
+			void* gAlloc = _gameObjects->allocate();
+
+			if (!gAlloc)
+			{
+				GESA_ERROR("Scene::instantiate — failed to allocate GameObject '" << name << "'");
+				return nullptr;
+			}
+
+			IGameObject* gameObject = new (gAlloc) GameObject();
+			_gameObjects->markActive(gAlloc);
+
+			gameObject->setSceneId(_buildIndex);
+			gameObject->setName(name);
+			gameObject->setId(id);
+
+			if (id >= _gId) _gId = id + 1;
+
+			_cachedObjs[id] = gameObject;
+
+			gameObject->updateActive(this);
+
+			GESA_VERBOSE("Restored GameObject '" << name << "' (id=" << id << ") in scene '" << _name << "'");
+
+			return gameObject;
+		}
+
 		void Scene::remove(IGameObject* go)
 		{
 			if (go == nullptr)
@@ -237,6 +242,17 @@ namespace GESA
 			}
 
 			_pendingDeleteGameObjects.push_back(go);
+
+			//now get the transform by searching the graph
+			Transform* t = static_cast<Transform*>(go->getComponent(typeid(Transform)));
+			if (t != nullptr)
+			{
+				for (int i = t->getChildCount() - 1; i >= 0; --i)
+				{
+					remove(t->getChild(i)->getGameObject());
+				}
+				t->setParent(nullptr);
+			}
 		}
 
 		void Scene::setBuildIndex(uint64_t bi)
@@ -291,8 +307,6 @@ namespace GESA
 			g->addComponent(comp);
 			comp->setGameObject(g);
 
-			comp->onAwake();
-
 			comp->updateActive(static_cast<IActivable*>(g));
 
 			return comp;
@@ -303,6 +317,12 @@ namespace GESA
 			if (g == nullptr)
 			{
 				GESA_WARNING("Scene::removeComponent — null GameObject");
+				return;
+			}
+
+			if (type == std::type_index(typeid(Transform)))
+			{
+				GESA_WARNING("Scene::removeComponent — Cannot remove Transform component from '" << g->getName() << "'");
 				return;
 			}
 
@@ -336,5 +356,52 @@ namespace GESA
 			return result;
 		}
 
-}
+		void Scene::processPendingDelete()
+		{
+			std::vector<IGameObject*> localDeleteGOs;
+			std::vector<std::pair<std::type_index, IComponent*>> localDeleteComps;
+
+			localDeleteGOs.swap(_pendingDeleteGameObjects);
+			localDeleteComps.swap(_pendingDeleteComponent);
+
+			// Queue components from deleted GOs
+			for (IGameObject* g : localDeleteGOs)
+			{
+				std::unordered_map<std::type_index, IComponent*>& compMap = g->getComponentsMap();
+				for (std::pair<const std::type_index, IComponent*>& entry : compMap)
+				{
+					localDeleteComps.push_back(std::make_pair(entry.first, entry.second));
+				}
+				_cachedObjs.erase(g->getId());
+				_gameObjects->remove(g);
+			}
+
+			// Destroy components — index loop because onDestroy may queue more
+			int safetyLimit = 40000;
+			for (size_t i = 0; i < localDeleteComps.size() && safetyLimit > 0; ++i, --safetyLimit)
+			{
+				std::pair<std::type_index, IComponent*>& entry = localDeleteComps[i];
+				if (entry.second->awaked())
+				{
+					entry.second->onDestroy();
+				}
+				_componentsPool[entry.first]->remove(entry.second);
+
+				if (!_pendingDeleteComponent.empty())
+				{
+					for (std::pair<std::type_index, IComponent*>& p : _pendingDeleteComponent)
+					{
+						localDeleteComps.push_back(p);
+					}
+					_pendingDeleteComponent.clear();
+				}
+			}
+
+			if (safetyLimit <= 0)
+			{
+				GESA_ERROR("Scene '" << _name << "' hit safety limit processing pending component destroys");
+			}
+		}
+
+	}
 }

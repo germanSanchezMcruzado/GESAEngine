@@ -56,8 +56,6 @@ namespace GESA
 
                 virtual void addResourcePool(const std::type_index& typeIndex, Containers::IPool* pool) = 0;
                 virtual void removeResourcePool(const std::type_index& typeIndex) = 0;
-
-                virtual void setResourcesAlias(const std::string& path) = 0;
         };
 
         /// <summary>

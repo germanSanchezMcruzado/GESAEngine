@@ -164,17 +164,6 @@ namespace GESA
 			s_instance->saveScene(name);
 		}
 
-		ScenesConfig Scenes::dumpConfig()
-		{
-			if (!s_instance)
-			{
-				GESA_ERROR("Scenes::saveScene - Scene system not initialized");
-				return {};
-			}
-
-			return s_instance->dumpConfig();
-		}
-
 		// GameObjects
 		GameObject* Scenes::instantiate(const std::string& name, uint64_t scene)
 		{
@@ -241,7 +230,8 @@ namespace GESA
 				return nullptr;
 			}
 
-			return static_cast<GameObject*>(s_instance->getGameObject(goId, scene));
+			GameObject* g = static_cast<GameObject*>(s_instance->getGameObject(goId, scene));
+			return g;
 		}
 
 		std::vector<GameObject*> Scenes::getGameObjectsOfType(const std::type_index& type, uint64_t scene)

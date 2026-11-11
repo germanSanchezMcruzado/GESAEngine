@@ -22,7 +22,7 @@ namespace GESA
             }
                 
             _openFiles.clear();
-            _mountedPaths.clear();
+            _mountedPath.clear();
 
             GESA_VERBOSE("FileManager destroyed");
         }
@@ -32,32 +32,40 @@ namespace GESA
             
         }
 
-        void FileManager::mount(const std::string& alias, const std::string& realPath)
+        void FileManager::mount(const std::string& dirPath)
         {
-            GESA_VERBOSE("Mounting path: " + alias + " -> " + realPath);
-            _mountedPaths[alias] = realPath;
+            GESA_VERBOSE("Mounting path: " + dirPath);
+            _mountedPath = dirPath;
         }
 
-        void FileManager::unmount(const std::string& alias)
+        bool FileManager::resolvePath(std::string& path) const
         {
-            GESA_VERBOSE("Unmounting path: " + alias);
-            _mountedPaths.erase(alias);
-        }
-
-       void FileManager::resolvePath(std::string& path) const
-        {
-            for (const std::pair<const std::string, std::string>& pair : _mountedPaths)
-            {          
-                if (path.compare(0, pair.first.size(), pair.first) == 0)
-                {
-                    std::string original = path;
-                    path = pair.second + "/" + path.substr(pair.first.size());
-                    GESA_VERBOSE("Resolved path: " + original + " -> " + path);
-                    return;
-                }
+            if (path.empty())
+            {
+                GESA_WARNING("Empty path");
+                return false;
             }
 
-            GESA_WARNING("Could not resolve path: " + path + " (no matching mount found)");
+            if (isAbsolute(path))
+            {
+                if (path.compare(0, _mountedPath.size(), _mountedPath) == 0)
+                {
+                    return true;
+                }
+                GESA_WARNING("Path outside mounted directory: " + path);
+                return false;
+            }
+
+            path = _mountedPath + "/" + path;
+            return true;
+        }
+
+        bool FileManager::isAbsolute(const std::string& path) const
+        {
+            if (path.empty()) return false;
+            if (path[0] == '/' || path[0] == '\\') return true;
+            if (path.size() > 1 && path[1] == ':') return true; // C:\ windows
+            return false;
         }
 
         FileHandle FileManager::open(const std::string& path, FileMode mode, bool forceCreate)
@@ -66,7 +74,11 @@ namespace GESA
 
             //first we need to resolve the path in the mount system
             std::string resolvedPath = path;
-            resolvePath(resolvedPath);
+            if (!resolvePath(resolvedPath))
+            {
+                GESA_WARNING("FileManager::open - Trying to access a non project dir with path " << path << " and mounted path " << _mountedPath);
+                return { 0 };
+            }
 
             //check if file is already open
             for (std::pair<const uint64_t, OpenFile>& pair : _openFiles)

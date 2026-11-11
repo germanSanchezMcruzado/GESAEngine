@@ -43,10 +43,14 @@ namespace GESA
 				void setBuildIndex(uint64_t bi) override;
 				void setName(const std::string& name) override;
 
+				IGameObject* instantiate(const std::string& name, uint64_t id) override;
+
 				IComponent* addComponent(IGameObject* g, const std::type_index& type) override;
 				void removeComponent(IGameObject* g, const std::type_index& type) override;
 
 			private:
+
+				void processPendingDelete();
 
 				static uint64_t _gId;
 

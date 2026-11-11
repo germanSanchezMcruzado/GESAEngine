@@ -26,7 +26,6 @@ namespace GESA
                 void removeResource(const std::type_index& typeIndex, const std::string& path) override;
 				void addResourceLoader(const std::type_index& typeIndex, const std::string& extension, IResourceLoader* loader) override;
                 void removeResourceLoader(const std::type_index& typeIndex, const std::string& extension) override;
-				void setResourcesAlias(const std::string& path) override;
 				void addResourcePool(const std::type_index& typeIndex, Containers::IPool* pool) override;
                 void removeResourcePool(const std::type_index& typeIndex) override;
 
@@ -40,16 +39,12 @@ namespace GESA
 				ResourceManager(const ResourceManager&) = delete;
 				ResourceManager& operator=(const ResourceManager&) = delete;
 
-				std::string makePathRelative(const std::string& path);
-
 				bool isLocalPath(const std::string& path);
 				std::string extractExtension(const std::string& path);
 
 				std::unordered_map<std::type_index, GESA::Containers::IPool*> _resourcePools; //map of resource type to pool of resources
 				std::unordered_map<std::type_index, std::unordered_map<std::string, IResource*>> _loadedResources; //map from the resource type and string to resource pointer (the one in the pool)
 				std::unordered_map<std::type_index, std::unordered_map<std::string, IResourceLoader*>> _resourceLoaders; //map from type to extension and loader
-
-				std::string _resourcesAlias; //alias of resources folder
 		};
 	}
 }

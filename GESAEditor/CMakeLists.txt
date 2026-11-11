@@ -22,6 +22,10 @@ target_include_directories(GESAEditor PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/third_party
 )
 
+if(WIN32)
+    add_definitions(-DNOMINMAX)
+endif()
+
 target_link_libraries(GESAEditor PRIVATE
 	GESAEngine
 	GESAIOS_EngineAccess

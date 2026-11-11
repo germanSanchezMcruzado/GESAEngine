@@ -59,14 +59,19 @@ namespace GESA
 
                 bool configure(ScenesConfig& config) override;
 
-                IScene* createScene(const std::string& name, uint64_t bi) override;
-                 IScene* createScene(const std::string& name) override;
+                IScene* createScene(const std::string& name, const std::string& dir, uint64_t bi) override;
+                 IScene* createScene(const std::string& name, const std::string& dir) override;
+
+                 //deletes scene and its registry
                  void removeScene(const std::string& name) override;
+
+                 //smell, editor calls it to avoid update ->change
+                 void flushScene(uint64_t sceneIndex) override;
 
             private:
 
 				friend class GESA::Engine;
-				friend class GESA::Editor::EditorRuntime;
+				friend class GESA::Editor::EditorRuntime; //GERMAN: smell, not a good idea to couple the editor now.
 
                 static uint64_t _globalSceneBuildingIndex;
                 static uint64_t _defaultBuildIndex;
@@ -87,14 +92,15 @@ namespace GESA
                 //Unloads a scene from memory, calls destroy, frees memory, marks as not loaded
                 void unloadScene(IScene* s);
 
-                std::string _sceneAlias;                                        // virtual alias 
-
+                //playing
                 std::unordered_map<uint64_t, IScene*> _scenes;                  //all LOADED or created scenes, the rest are registry
+                std::unordered_map<std::string, bool> _loadedScenes;            // name -> is loaded in memory?
+                std::vector<IScene*> _activeScenes;                             //active scenes
+
+                //registering
                 std::unordered_map<std::string, uint64_t> _nameToIdMap;         
                 std::unordered_map<std::string, std::string> _scenePaths;       // name -> file path
-                std::unordered_map<std::string, bool> _loadedScenes;            // name -> is loaded in memory?
                 std::unordered_map<uint64_t, std::string> _biToNameMap;         // buildIndex -> name (for pre-load bi lookups)
-                std::vector<IScene*> _activeScenes;                             //active scenes
 
 		};
 	}

@@ -18,6 +18,10 @@ target_include_directories(GESAEngine PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include/internal
 )
 
+if(WIN32)
+    add_definitions(-DNOMINMAX)
+endif()
+
 target_link_libraries(GESAEngine PUBLIC
     GESACore
     GESAMath

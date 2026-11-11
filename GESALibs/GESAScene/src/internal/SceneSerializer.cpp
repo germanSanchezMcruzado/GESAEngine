@@ -28,18 +28,15 @@ namespace GESA
 
 				// Instantiate GameObject
 				std::string name = goJson.value("name", "Unnamed");
-				IGameObject* go = scene->instantiate(name);
+
+				
+				uint64_t id = goJson.value("id", (uint64_t)-1);
+				IGameObject* go = (id != (uint64_t)-1) ? scene->instantiate(name, id) : scene->instantiate(name);
 
 				if (go == nullptr)
 				{
 					GESA_ERROR("SceneSerializer::deserialize — failed to instantiate GameObject '" << name << "'");
 					continue;
-				}
-
-				// Restore id if present
-				if (goJson.contains("id"))
-				{
-					go->setId(goJson["id"].get<uint64_t>());
 				}
 
 				// Deserialize components
@@ -80,15 +77,8 @@ namespace GESA
 				}
 			}
 
-			//now UPDATE ALL transforms
-			std::vector<IGameObject*> gos = scene->getAllGameObjects();
-			for (IGameObject* go : gos)
-			{
-				Transform* t = static_cast<Transform*>(go->getComponent(typeid(Transform)));
-				if (t) t->setup();
-			}
-
 			scene->setBuildIndex(input["bi"]);
+			scene->setName(input["name"]);
 
 			GESA_LOG("SceneSerializer::deserialize — loaded " << gameObjects.size() << " GameObjects for scene '" << scene->getName() << "'");
 		}
@@ -99,6 +89,7 @@ namespace GESA
 			nlohmann::json gameObjectsJson = nlohmann::json::array();
 
 			output["bi"] = scene->getBuildIndex();
+			output["name"] = scene->getName();
 
 			scene->_gameObjects->forEach([&gameObjectsJson, &scene](void* ptr)
 			{

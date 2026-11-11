@@ -11,21 +11,6 @@ namespace GESA
 			s_instance = m;
 		}
 
-
-		void File::mount(const std::string& alias, const std::string& realPath)
-		{
-			if (!s_instance) return;
-
-			s_instance->mount(alias, realPath);
-		}
-
-		void File::unmount(const std::string& alias)
-		{
-			if (!s_instance) return;
-
-			s_instance->unmount(alias);
-		}
-
 		FileHandle File::open(const std::string& path, FileMode mode, bool forceCreate)
 		{
 			if (!s_instance) return { 0 };

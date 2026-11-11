@@ -1,40 +1,51 @@
 #pragma once
+#include <string>
+#include <vector>
 #include <nlohmann/json.hpp>
+
 namespace GESA
 {
 	namespace Editor
 	{
 		/// <summary>
-		/// Structure that contains the information of the project organization.
-		/// It is responsible of loading the project from a folder,and saving it to the system again
-		/// The regenerateProjectFiles dumps those states onto the different files ( to be sure everything is ok you should call parseFirst)
-		/// parseProjectFiles reads all the actual generates files and all te files information to the update the structure.
+		/// Project data and serialization.
+		/// Owns the in-memory representation of .gesa, engineConfig.json and source file list.
+		/// save() writes the current state to disk. updateScenesConfig() merges runtime scene data
+		/// into the config before saving.
 		/// </summary>
 		class EditorProject
 		{
 			public:
 				EditorProject() = default;
 
-				bool openProject(const std::string& gesaFilePath);
+				// Project lifecycle
 				bool createProject(const std::string& projectFolder, const std::string& projectName);
-
-				//checks scenes validation, engine last dir and actual dir and folder configuration
+				bool openProject(const std::string& gesaFilePath);
 				bool isValid();
 
-
-				void regenerateProjectFiles();
+				// Serialization
+				void save();
 				void parseProjectFiles();
+				void updateScenesConfig(const nlohmann::json& runtimeScenes);
 
-				const std::string& getProjectFolder();
+				// Getters
+				const std::string& getProjectFolder() const;
+				const std::string& getProjectName() const;
 				const nlohmann::json& getEngineConfig() const;
 
 			private:
+				static std::string readFile(const std::string& path);
+				static bool writeFile(const std::string& path, const std::string& content);
+
+				void createDefaultScaffold();
+				void generateCMakeLists();
+				nlohmann::json buildDefaultEngineConfig(const std::string& projectName);
+
 				nlohmann::json _engineConfig;
 				nlohmann::json _editorConfig;
 				std::string _projectFolder;
 				std::string _projectName;
 				std::vector<std::string> _sourceCodeFiles;
-
 				bool _init = false;
 		};
 	}

@@ -4,14 +4,14 @@
 int main()
 {
 	GESA::Editor::EditorApp* editor = new GESA::Editor::EditorApp();
+	editor->onInit();
 
 	if (GESA::Editor::EditorState::getError())
 	{
+		editor->onDestroy();
 		delete editor;
 		return -1;
 	}
-
-	editor->onInit();
 
 	while (GESA::Editor::EditorState::getRunning())
 	{
@@ -20,6 +20,5 @@ int main()
 
 	editor->onDestroy();
 	delete editor;
-
 	return 0;
 }

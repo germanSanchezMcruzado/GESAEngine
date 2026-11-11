@@ -12,9 +12,6 @@ namespace GESA
 		{
 			public:
 
-				static void mount(const std::string& alias, const std::string& realPath);
-				static void unmount(const std::string& alias);
-
 				static FileHandle open(const std::string& path, FileMode mode = FileMode::READ, bool forceCreate = false);
 				static void close(FileHandle handle);
 

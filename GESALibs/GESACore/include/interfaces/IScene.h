@@ -12,6 +12,11 @@ namespace GESA
     class Engine;
     class EngineConfigurator;
 
+    namespace Editor
+    {
+        class EditorRuntime;
+    }
+
     namespace Containers
     {
         class IPool; //interface of the Pool<> template
@@ -34,7 +39,6 @@ namespace GESA
         {
             uint64_t maxGoId = 0;
             uint64_t defaultSceneIndex = UINT64_MAX;
-            std::string sceneAlias;
             std::vector<SceneEntry> scenes;
         };
 
@@ -75,6 +79,10 @@ namespace GESA
                 virtual void setGameObject(IGameObject* gameObject) = 0;
                 virtual bool setStarted() = 0;
                 virtual bool started() = 0;
+
+				virtual bool awaked() = 0;
+				virtual bool setAwaked() = 0;
+
         };
 
         class IGameObject : public virtual IActivable
@@ -128,15 +136,19 @@ namespace GESA
 
                 virtual void setBuildIndex(uint64_t bi) = 0;
                 virtual void setName(const std::string& name) = 0;
+                virtual IGameObject* instantiate(const std::string& name, uint64_t id) = 0;
 
                 virtual IComponent* addComponent(IGameObject* g, const std::type_index& type) = 0;
                 virtual void removeComponent(IGameObject* g, const std::type_index& type) = 0;
+
+                virtual void processPendingDelete() = 0; //to flush manually
         };
 
         class ISceneSystem : public ISystem
         {
             friend class GESA::Engine;
             friend class GESA::EngineConfigurator;
+			friend class GESA::Editor::EditorRuntime;
 
             public:
 
@@ -178,11 +190,11 @@ namespace GESA
 
                 virtual bool configure(ScenesConfig& config) = 0;
 
-                virtual IScene* createScene(const std::string& name,uint64_t bi) = 0;
-                virtual IScene* createScene(const std::string& name) = 0;
+                virtual IScene* createScene(const std::string& name, const std::string& dir, uint64_t bi) = 0;
+                virtual IScene* createScene(const std::string& name, const std::string& dir) = 0;
                 virtual void removeScene(const std::string& name) = 0;
 
-
+                virtual void flushScene(uint64_t sceneIndex) = 0;
         };
 
         /// <summary>

@@ -2,6 +2,7 @@
 #include "IEditorSystem.h"
 #include "Editor/EditorRuntime.h"
 #include "interfaces/EventBus.h"
+
 namespace GESA
 {
 	namespace Editor
@@ -9,11 +10,9 @@ namespace GESA
 		class IntroPanel;
 
 		/// <summary>
-		/// Editor app class. Manages the lifecycle of the editor.
-		/// Responsible for creating, managing and saving projects.
-		/// The editor is a composition of panels, which are registered and loaded.
-		/// Each panel can be moved, closed or opened.
-		/// EditorApp only accepts EditorPanel as children.
+		/// Editor app class. Manages the full lifecycle of the editor.
+		/// Orchestrates project creation/opening/saving through events.
+		/// Constructor is lightweight; onInit() does the heavy setup.
 		/// </summary>
 		class EditorApp : public IEditorSystem
 		{
@@ -29,24 +28,31 @@ namespace GESA
 				void removeChild(IEditorSystem* child) override;
 
 			private:
+				// Setup (called from onInit)
+				bool initWindow();
+				void initImGui();
+				void discoverEnginePath();
+				void subscribeEvents();
+
+				// Project lifecycle
 				void openProject(const std::string& fPath);
 				void createProject(const std::string& folderPath, const std::string& projectName);
+				void saveProject();
+				void onStructureChanged();
+				void closeCurrentProject();
 
+				// UI
+				void renderDockSpace();
 				void spawnPanels();
 
-				void renderDockSpace(); 
-
-
-				IntroPanel* _introPanel;
+				IntroPanel* _introPanel = nullptr;
 				EditorRuntime _runtime;
 
 				Event::EventBus::SubscriptionID _projectOpenedSId;
 				Event::EventBus::SubscriptionID _exitEditorSId;
 				Event::EventBus::SubscriptionID _projectCreatedSId;
-
-				
-
-
+				Event::EventBus::SubscriptionID _saveProjectSId;
+				Event::EventBus::SubscriptionID _structureChangedSId;
 		};
 	}
 }

@@ -43,8 +43,6 @@ namespace GESA
 				static void saveScene(uint64_t bi);
 				static void saveScene(const std::string& name);
 
-				static ScenesConfig dumpConfig();
-
 				//GameObjects
 				static GameObject* instantiate(const std::string& name, uint64_t scene);
 				static void remove(GameObject* go);

@@ -6,6 +6,12 @@
 namespace GESA
 {
 	class Engine;
+	class EngineConfigurator;
+
+	namespace Editor
+	{
+		class EditorRuntime;
+	}
 
 	namespace File
 	{
@@ -52,6 +58,8 @@ namespace GESA
 		class IFileSystem : public ISystem
 		{
 			friend class GESA::Engine;
+			friend class GESA::EngineConfigurator;
+			friend class GESA::Editor::EditorRuntime;
 			friend class File;
 
 			public:
@@ -63,8 +71,7 @@ namespace GESA
 				virtual bool exists(const std::string& path) const = 0;
 
 			protected:
-				virtual void mount(const std::string& alias, const std::string& realPath) = 0;
-				virtual void unmount(const std::string& alias) = 0;
+				virtual void mount(const std::string& localDirPath) = 0;
 		};
 	}
 }
