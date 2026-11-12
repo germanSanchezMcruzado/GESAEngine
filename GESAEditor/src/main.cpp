@@ -1,24 +1,20 @@
-#include "Editor/EditorApp.h"
-#include "Editor/EditorState.h"
+#include "EditorApp.h"
+#include "Panels/StartPanel.h"
 
 int main()
 {
-	GESA::Editor::EditorApp* editor = new GESA::Editor::EditorApp();
-	editor->onInit();
+	GESA::Editor::EditorApp app;
+	GESA::Editor::StartPanel startPanel(&app);
 
-	if (GESA::Editor::EditorState::getError())
+	app.addPanel(&startPanel);
+
+	if (!app.init())
 	{
-		editor->onDestroy();
-		delete editor;
 		return -1;
 	}
 
-	while (GESA::Editor::EditorState::getRunning())
-	{
-		editor->onDraw();
-	}
+	app.run();
+	app.shutdown();
 
-	editor->onDestroy();
-	delete editor;
 	return 0;
 }

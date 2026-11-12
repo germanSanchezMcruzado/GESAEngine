@@ -1,69 +1,94 @@
 #pragma once
-#include "Panels/EditorPanel.h"
-#include "Elements/FileExplorerButton.h"
-#include "Elements/FileOptionsMenu.h"
-#include "Panels/PanelsRegistry.h"
-#include "interfaces/EventBus.h"
+
+#include "IEditorPanel.h"
+#include "EditorIcons.h"
+
+#include <string>
+#include <vector>
+#include <functional>
+#include <unordered_map>
 
 namespace GESA
 {
 	namespace Editor
 	{
 
-		class FileExplorerPanel : public EditorPanel
+		class FileExplorerPanel : public IEditorPanel
 		{
-			REGISTER_EDITOR_PANEL(FileExplorerPanel)
 			public:
-				using FileOpenedFunction = std::function<void(const std::string&)>;
-
-				FileExplorerPanel();
-				~FileExplorerPanel() = default;
+				FileExplorerPanel(const std::string& projectRoot);
+				~FileExplorerPanel() override = default;
 
 				void onInit() override;
 				void onDraw() override;
 				void onDestroy() override;
 
-				static void registerFileOpenFunction(const std::string& extension, FileOpenedFunction function);
+				static void registerMenuOption(const std::string& menuPath, std::function<void(const std::string&)> callback);
 
 			private:
 
-				static std::unordered_map<std::string, FileOpenedFunction>& getFileOpenedFunctionRegistry();
-
-				void refreshFolder();
-				
-				struct FileExplorerState
+				struct FileEntry
 				{
-					std::string actualFolder = "";
-					std::vector<FileExplorerButton> buttons;
+					std::string name;
+					std::string fullPath;
+					bool isDirectory;
 				};
 
-				FileExplorerState _state;
+				struct FileMenuOption
+				{
+					std::string path;
+					std::function<void(const std::string&)> callback;
+				};
 
-				FileOptionsMenu _optionsMenu;
+				void refreshEntries();
+				void navigateTo(const std::string& directory);
+				void navigateBack();
 
-				// Create modal state
-				bool _showCreateModal = false;
-				bool _creatingFolder = false; // true = folder, false = scene
-				char _createNameBuffer[256] = "";
+				void onDoubleClick(const FileEntry& entry);
+				void onDelete(const FileEntry& entry);
+				void onRename(const FileEntry& entry);
 
-				Event::EventBus::SubscriptionID _fileDeletedSId;
-				Event::EventBus::SubscriptionID _fileRenamedSId;
-				Event::EventBus::SubscriptionID _fileSelectedSId;
-				Event::EventBus::SubscriptionID _fileDoubleClickedSId;
-				Event::EventBus::SubscriptionID _createFolderSId;
-				Event::EventBus::SubscriptionID _createSceneSId;
-				Event::EventBus::SubscriptionID _refreshSId;
-				Event::EventBus::SubscriptionID _showInExplorerSId;
-				Event::EventBus::SubscriptionID _copyPathSId;
+				void drawToolbar();
+				void drawEntries();
+				void drawItemContextMenu();
+				void drawBackgroundContextMenu();
+				void drawNameModal();
+
+				void openFileWithOS(const std::string& filePath);
+				bool isSceneFile(const std::string& filePath) const;
+				bool isCodeFile(const std::string& filePath) const;
+				bool isInsideRoot(const std::string& path) const;
+
+				std::string getIconsPath() const;
+				unsigned int getIconForEntry(const FileEntry& entry) const;
+
+				std::string _projectRoot;
+				std::string _currentDir;
+				std::vector<FileEntry> _entries;
+
+				int _selectedIndex;
+				float _iconZoom;
+
+				bool _showNameModal;
+				std::string _modalTitle;
+				std::string _modalExtension;
+				char _modalNameBuffer[256];
+				bool _modalFocusInput;
+				std::function<void(const std::string&)> _modalCallback;
+
+				std::string _dragSourcePath;
+
+				static std::vector<FileMenuOption>& getMenuOptions();
 		};
 
-		#define _REGISTER_EDITOR_FILE_OPEN_IMPL(id, extension, function, line) \
-			static bool _fileOpenRegister_##id##_##line = []() { \
-				FileExplorerPanel::registerFileOpenFunction(extension, function); \
-				return true; \
-			}();
+		// Indirection macro for token pasting
+		#define FILE_MENU_CONCAT_IMPL(a, b) a##b
+		#define FILE_MENU_CONCAT(a, b) FILE_MENU_CONCAT_IMPL(a, b)
 
-		#define REGISTER_EDITOR_FILE_OPEN_FUNCTION(id, extension, function) \
-			_REGISTER_EDITOR_FILE_OPEN_IMPL(id, extension, function, __LINE__)
+		#define REGISTER_FILE_MENU_OPTION(menuPath, callback) \
+			static bool FILE_MENU_CONCAT(_fileMenuReg_, __LINE__) = []() { \
+				GESA::Editor::FileExplorerPanel::registerMenuOption(menuPath, callback); \
+				return true; \
+			}()
 	}
 }

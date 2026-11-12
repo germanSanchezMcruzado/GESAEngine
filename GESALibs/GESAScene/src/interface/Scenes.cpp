@@ -141,6 +141,17 @@ namespace GESA
 			s_instance->unload();
 		}
 
+		ScenesConfig dumpConfig()
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::unload - Scene system not initialized");
+				return {};
+			}
+
+			return s_instance->dumpConfig();
+		}
+
 		// Save
 		void Scenes::saveScene(uint64_t bi)
 		{

@@ -1,0 +1,34 @@
+{
+  "engine": {
+    "input": {
+      "input_systems": [
+        "GLFWInputProvider"
+      ]
+    },
+    "logging": {
+      "log_level": "verbose"
+    },
+    "rendering": {
+      "window_system": "GLFWWindowSystem",
+      "windows": [
+        {
+          "height": 1080,
+          "name": "main",
+          "title": "PROJECT_NAME",
+          "width": 1920
+        }
+      ]
+    },
+    "scenes": {
+      "defaultSceneIndex": 0,
+      "maxGoId": 0,
+      "scenes": [
+        {
+          "bi": 0,
+          "name": "default",
+          "path": "data/default.scene"
+        }
+      ]
+    }
+  }
+}

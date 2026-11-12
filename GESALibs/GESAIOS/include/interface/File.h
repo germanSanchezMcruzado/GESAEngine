@@ -4,7 +4,6 @@
 namespace GESA
 {
 	class Engine;
-	namespace Editor { class EditorRuntime; }
 
 	namespace File
 	{
@@ -24,7 +23,6 @@ namespace GESA
 				static void setInstance(IFileSystem* manager);
 
 				friend class GESA::Engine;
-				friend class GESA::Editor::EditorRuntime;
 		};
 	}
 }

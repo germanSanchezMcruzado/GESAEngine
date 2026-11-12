@@ -446,6 +446,11 @@ namespace GESA
 			return config;
 		}
 
+		void SceneManager::setExecutionMode(ExecutionMode mode)
+		{
+			Scene::_mode = mode;
+		}
+
 		//method to create an empty scene that has not been serialized and it has no id assigned
 		IScene* SceneManager::createScene(const std::string& name,const std::string& dir)
 		{
@@ -544,19 +549,6 @@ namespace GESA
 			_scenePaths.erase(name);
 
 			GESA_LOG("SceneManager::removeScene - Scene removed: " << name << " (buildIndex: " << bi << ")");
-		}
-
-		void SceneManager::flushScene(uint64_t sceneIndex)
-		{
-			IScene* s = getScene(sceneIndex);
-
-			if (s == nullptr)
-			{
-				GESA_WARNING("SceneManager::removeScene - Scene not found: " << sceneIndex);
-				return;
-			}
-
-			s->processPendingDelete();//flushes, if no method was called skips update
 		}
 
 		// Private

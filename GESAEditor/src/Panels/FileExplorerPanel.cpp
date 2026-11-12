@@ -1,302 +1,775 @@
-#include <filesystem>
-#include <fstream>
-#include <stb_image.h>
-#include <imgui.h>
-#include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
-#include <imgui_internal.h>
-#include "imgui_impl_opengl3_loader.h"
-
 #include "Panels/FileExplorerPanel.h"
-#include "Editor/EditorState.h"
-#include "Editor/EditorEvents.h"
-#include "interfaces/Log.h"
-#include "Editor/EditorProject.h"
-#include <nlohmann/json.hpp>
+#include "EditorApp.h"
+#include "EditorEvents.h"
+
+#include <interfaces/EventBus.h>
+#include <interfaces/Log.h>
+
+#include <imgui.h>
+#include <filesystem>
+#include <algorithm>
+#include <cstring>
+#include <cstdint>
+#include <fstream>
+#include <functional>
+
+#ifdef _WIN32
+	#include <windows.h>
+	#include <shellapi.h>
+#elif __APPLE__
+	#include <mach-o/dyld.h>
+	#include <cstdlib>
+#elif __linux__
+	#include <cstdlib>
+	#include <unistd.h>
+#endif
+
+// ---- Anonymous namespace helpers ----
+
+namespace
+{
+	struct MenuNode
+	{
+		std::string label;
+		std::vector<MenuNode> children;
+		std::function<void(const std::string&)> callback;
+		bool isLeaf;
+		MenuNode() : isLeaf(false) {}
+	};
+
+	void insertNode(MenuNode& root, const std::string& path, std::function<void(const std::string&)> cb)
+	{
+		size_t slash = path.find('/');
+		if (slash == std::string::npos)
+		{
+			MenuNode leaf;
+			leaf.label = path;
+			leaf.callback = cb;
+			leaf.isLeaf = true;
+			root.children.push_back(leaf);
+			return;
+		}
+
+		std::string segment = path.substr(0, slash);
+		std::string rest = path.substr(slash + 1);
+
+		for (size_t i = 0; i < root.children.size(); i++)
+		{
+			if (root.children[i].label == segment && !root.children[i].isLeaf)
+			{
+				insertNode(root.children[i], rest, cb);
+				return;
+			}
+		}
+
+		MenuNode node;
+		node.label = segment;
+		root.children.push_back(node);
+		insertNode(root.children.back(), rest, cb);
+	}
+
+	bool renderTree(MenuNode& node, const std::string& dir)
+	{
+		bool invoked = false;
+		for (size_t i = 0; i < node.children.size(); i++)
+		{
+			MenuNode& child = node.children[i];
+			if (child.isLeaf)
+			{
+				if (ImGui::MenuItem(child.label.c_str()))
+				{
+					child.callback(dir);
+					invoked = true;
+				}
+			}
+			else
+			{
+				if (ImGui::BeginMenu(child.label.c_str()))
+				{
+					if (renderTree(child, dir)) invoked = true;
+					ImGui::EndMenu();
+				}
+			}
+		}
+		return invoked;
+	}
+
+	// Bridges static macro callbacks -> panel modal
+	struct PendingCreate
+	{
+		bool active = false;
+		std::string title;
+		std::string extension;
+		std::string dir;
+		std::function<void(const std::string&, const std::string&)> onCreate;
+	};
+
+	PendingCreate& getPendingCreate()
+	{
+		static PendingCreate pending;
+		return pending;
+	}
+}
+
+// ---- FileExplorerPanel ----
 
 namespace GESA
 {
-    namespace Editor
-    {
-        //Register of basic know editor file extensions
-        static void openWithSystemEditor(const std::string& path)
-        {
-            #ifdef _WIN32
-                system(("start \"\" \"" + path + "\"").c_str());
-            #elif __APPLE__
-                system(("open \"" + path + "\" &").c_str());
-            #elif __linux__
-                system(("xdg-open \"" + path + "\" &").c_str());
-            #endif
-        }
-
-        REGISTER_EDITOR_FILE_OPEN_FUNCTION(scene, ".scene", [](const std::string& path) {
-            Event::EventBus::publish<SceneOpenedEvent>({path});
-        })
-
-        static unsigned int loadTexture(const std::string& path)
-        {
-            int width, height, channels;
-            unsigned char* pixels = stbi_load(path.c_str(), &width, &height, &channels, 4);
-            if (!pixels)
-            {
-                return 0;
-            }
-
-            unsigned int textureId;
-            glGenTextures(1, &textureId);
-            glBindTexture(GL_TEXTURE_2D, textureId);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-            stbi_image_free(pixels);
-
-            return textureId;
-        }
-
-        static unsigned int _fileIconTexture = 0;
-        static unsigned int _folderIconTexture = 0;
-
-        FileExplorerPanel::FileExplorerPanel()
-        {
-
-        }
-
-        void FileExplorerPanel::onInit()
-        {
-            std::string editorPath = EditorState::getEnginePath() + "/GESAEditor";
-            _fileIconTexture = loadTexture(editorPath + "/resources/images/fileIcon.png");
-            _folderIconTexture = loadTexture(editorPath + "/resources/images/folderIcon.png");
-
-            _state.actualFolder = EditorState::getOpenedProject()->getProjectFolder();
-            refreshFolder();
-
-            _fileDoubleClickedSId = GESA::Event::EventBus::subscribe<FileDoubleClickedEvent>([this](const FileDoubleClickedEvent& event)
-            {
-                if (std::filesystem::is_directory(event.filePath))
-                {
-                    _state.actualFolder = event.filePath;
-                    refreshFolder();
-                }
-                else
-                {
-                    //call the function if present
-                    std::unordered_map<std::string, FileOpenedFunction>& registry = getFileOpenedFunctionRegistry();
-                    std::string extension = std::filesystem::path(event.filePath).extension().string();
-                    if (registry.find(extension) == registry.end())
-                    {
-                        GESA_WARNING("FileExplorerPanel::onInit - Extension unknown, opening in default mode");
-                        openWithSystemEditor(event.filePath);
-                        return;
-                    }
-
-                    registry[extension](event.filePath);
-                }
-            });
-
-            _fileRenamedSId = GESA::Event::EventBus::subscribe<FileRenamedEvent>([this](const FileRenamedEvent& event)
-            {
-                std::filesystem::path oldPath(event.path);
-                std::filesystem::path newPath = oldPath.parent_path() / event.newName;
-                std::filesystem::rename(oldPath, newPath);
-                GESA_LOG("Renamed: " << event.path << " -> " << newPath.string());
-                refreshFolder();
-                Event::EventBus::publish<ProjectStructureChangedEvent>({});
-            });
-
-            _fileDeletedSId = GESA::Event::EventBus::subscribe<FileDeletedEvent>([this](const FileDeletedEvent& event)
-            {
-                std::filesystem::remove_all(event.filePath);
-                GESA_LOG("Deleted: " << event.filePath);
-                refreshFolder();
-                Event::EventBus::publish<ProjectStructureChangedEvent>({});
-            });
-
-            _fileSelectedSId = GESA::Event::EventBus::subscribe<FileSelectedEvent>([this](const FileSelectedEvent& event)
-            {
-                GESA_LOG("Selected: " << event.filePath);
-            });
-
-            _createFolderSId = GESA::Event::EventBus::subscribe<CreateFolderEvent>([this](const CreateFolderEvent& event)
-            {
-                _creatingFolder = true;
-                _showCreateModal = true;
-                memset(_createNameBuffer, 0, sizeof(_createNameBuffer));
-            });
-
-            _createSceneSId = GESA::Event::EventBus::subscribe<CreateSceneEvent>([this](const CreateSceneEvent& event)
-            {
-                _creatingFolder = false;
-                _showCreateModal = true;
-                memset(_createNameBuffer, 0, sizeof(_createNameBuffer));
-            });
-
-            _refreshSId = GESA::Event::EventBus::subscribe<RefreshExplorerEvent>([this](const RefreshExplorerEvent& event)
-            {
-                refreshFolder();
-            });
-
-            _showInExplorerSId = GESA::Event::EventBus::subscribe<ShowInExplorerEvent>([this](const ShowInExplorerEvent& event)
-            {
-                #ifdef _WIN32
-                    system(("explorer \"" + _state.actualFolder + "\"").c_str());
-                #elif __APPLE__
-                    system(("open \"" + _state.actualFolder + "\"").c_str());
-                #elif __linux__
-                    system(("xdg-open \"" + _state.actualFolder + "\" &").c_str());
-                #endif
-            });
-
-            _copyPathSId = GESA::Event::EventBus::subscribe<CopyPathEvent>([this](const CopyPathEvent& event)
-            {
-                ImGui::SetClipboardText(_state.actualFolder.c_str());
-            });
-
-            //init menu
-            _optionsMenu.onInit();
-
-        }
-
-        void FileExplorerPanel::onDraw()
-        {
-            ImGui::Begin("File Explorer");
-
-            if (_state.actualFolder != EditorState::getOpenedProject()->getProjectFolder())
-            {
-                if (ImGui::Button("<- Back"))
-                {
-                    std::filesystem::path parent = std::filesystem::path(_state.actualFolder).parent_path();
-                    _state.actualFolder = parent.string();
-                    refreshFolder();
-                }
-            }
-
-            ImGui::Separator();
-
-            float panelWidth = ImGui::GetContentRegionAvail().x;
-            int columns = (int)(panelWidth / 90.0f);
-            if (columns < 1) columns = 1;
-
-            ImGui::Columns(columns, nullptr, false);
-
-            for (int i = 0; i < _state.buttons.size(); ++i)
-            {
-                _state.buttons[i].onDraw();
-                ImGui::NextColumn();
-            }
-
-            ImGui::Columns(1);
-
-            if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
-            {
-                ImGui::OpenPopup("FileOptionsMenu");
-            }
-
-            _optionsMenu.onDraw();
-
-            // Create modal
-            if (_showCreateModal)
-            {
-                ImGui::OpenPopup("CreatePopup");
-                _showCreateModal = false;
-            }
-
-            if (ImGui::BeginPopupModal("CreatePopup", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-            {
-                ImGui::Text(_creatingFolder ? "Folder name:" : "File name:");
-                ImGui::InputText("##createName", _createNameBuffer, sizeof(_createNameBuffer));
-
-                if (ImGui::Button("OK") && strlen(_createNameBuffer) > 0)
-                {
-                    if (_creatingFolder)
-                    {
-                        std::string newPath = _state.actualFolder + "/" + _createNameBuffer;
-                        std::filesystem::create_directory(newPath);
-                        GESA_LOG("Created folder: " << newPath);
-                    }
-                    else
-                    {
-                        std::string newPath = _state.actualFolder + "/" + _createNameBuffer + ".scene";
-                        nlohmann::json emptyScene;
-                        emptyScene["name"] = _createNameBuffer;
-                        emptyScene["gameObjects"] = nlohmann::json::array();
-                        std::ofstream file(newPath);
-                        file << emptyScene.dump(4);
-                        file.close();
-                        GESA_LOG("Created scene: " << newPath);
-                    }
-
-                    refreshFolder();
-                    Event::EventBus::publish<ProjectStructureChangedEvent>({});
-                    ImGui::CloseCurrentPopup();
-                }
-
-                ImGui::SameLine();
-
-                if (ImGui::Button("Cancel"))
-                {
-                    ImGui::CloseCurrentPopup();
-                }
-
-                ImGui::EndPopup();
-            }
-
-            ImGui::End();
-        }
-
-        void FileExplorerPanel::onDestroy()
-        {
-            if (_fileIconTexture != 0) glDeleteTextures(1, &_fileIconTexture);
-            if (_folderIconTexture != 0) glDeleteTextures(1, &_folderIconTexture);
-
-            GESA::Event::EventBus::unsubscribe<FileSelectedEvent>(_fileSelectedSId);            
-            GESA::Event::EventBus::unsubscribe<FileRenamedEvent>(_fileRenamedSId);            
-            GESA::Event::EventBus::unsubscribe<FileDoubleClickedEvent>(_fileDoubleClickedSId);          
-            GESA::Event::EventBus::unsubscribe<FileDeletedEvent>(_fileDeletedSId);
-            GESA::Event::EventBus::unsubscribe<CreateFolderEvent>(_createFolderSId);
-            GESA::Event::EventBus::unsubscribe<CreateSceneEvent>(_createSceneSId);
-            GESA::Event::EventBus::unsubscribe<RefreshExplorerEvent>(_refreshSId);
-            GESA::Event::EventBus::unsubscribe<ShowInExplorerEvent>(_showInExplorerSId);
-            GESA::Event::EventBus::unsubscribe<CopyPathEvent>(_copyPathSId);
-        }
-
-        void FileExplorerPanel::refreshFolder()
-        {
-            _state.buttons.clear();
-
-            std::vector<std::filesystem::directory_entry> entries;
-            for (std::filesystem::directory_iterator it(_state.actualFolder); it != std::filesystem::directory_iterator(); ++it)
-            {
-                entries.push_back(*it);
-            }
-
-            _state.buttons.reserve(entries.size()); 
-
-            for (int i = 0; i < entries.size(); ++i)
-            {
-                std::string path = entries[i].path().string();
-                bool isDirectory = entries[i].is_directory();
-                unsigned int icon = isDirectory ? _folderIconTexture : _fileIconTexture;
-                _state.buttons.push_back(FileExplorerButton(path, icon));
-            }
-        }
-
-        std::unordered_map<std::string, FileExplorerPanel::FileOpenedFunction>& FileExplorerPanel::getFileOpenedFunctionRegistry()
+	namespace Editor
+	{
+		std::vector<FileExplorerPanel::FileMenuOption>& FileExplorerPanel::getMenuOptions()
 		{
-			static std::unordered_map<std::string, FileExplorerPanel::FileOpenedFunction> functionRegistry;
-			return functionRegistry;
+			static std::vector<FileMenuOption> options;
+			return options;
 		}
 
-		void FileExplorerPanel::registerFileOpenFunction(const std::string& extension, FileOpenedFunction function)
+		void FileExplorerPanel::registerMenuOption(const std::string& menuPath, std::function<void(const std::string&)> callback)
 		{
-			std::unordered_map<std::string, FileExplorerPanel::FileOpenedFunction>& registry = getFileOpenedFunctionRegistry();
+			FileMenuOption option;
+			option.path = menuPath;
+			option.callback = callback;
+			getMenuOptions().push_back(option);
+		}
 
-			if (registry.find(extension) != registry.end())
+		FileExplorerPanel::FileExplorerPanel(const std::string& projectRoot) : _projectRoot(projectRoot), _currentDir(projectRoot), _selectedIndex(-1), _iconZoom(1.0f), _showNameModal(false), _modalFocusInput(false)
+		{
+			std::memset(_modalNameBuffer, 0, sizeof(_modalNameBuffer));
+			_active = true;
+		}
+
+		void FileExplorerPanel::onInit()
+		{
+			refreshEntries();
+		}
+
+		void FileExplorerPanel::onDraw()
+		{
+			ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
+			ImGui::Begin("File Explorer");
+			drawToolbar();
+			ImGui::Separator();
+			drawEntries();
+
+			// Pick up pending create request from macro callbacks
+			PendingCreate& pending = getPendingCreate();
+			if (pending.active)
 			{
-                GESA_WARNING("FileExplorerPanel::registerFileOpenFunction - Trying to add a function for an already existing pair of extension-function");
+				_modalTitle = pending.title;
+				_modalExtension = pending.extension;
+				_modalFocusInput = true;
+				std::memset(_modalNameBuffer, 0, sizeof(_modalNameBuffer));
+				std::string dir = pending.dir;
+				std::function<void(const std::string&, const std::string&)> cb = pending.onCreate;
+				_modalCallback = [this, dir, cb](const std::string& finalName) {
+					cb(dir, finalName);
+					refreshEntries();
+				};
+				_showNameModal = true;
+				pending.active = false;
 			}
 
-			registry[extension] = function;
+			// Open modal at window level (not inside BeginChild)
+			if (_showNameModal)
+			{
+				ImGui::OpenPopup("##NameModal");
+				_showNameModal = false;
+			}
+			drawNameModal();
+
+			ImGui::End();
+			ImGui::PopStyleColor();
 		}
-    }
+
+		void FileExplorerPanel::onDestroy()
+		{
+
+		}
+
+		void FileExplorerPanel::refreshEntries()
+		{
+			_entries.clear();
+			_selectedIndex = -1;
+
+			if (!std::filesystem::exists(_currentDir)) return;
+
+			std::vector<FileEntry> dirs;
+			std::vector<FileEntry> files;
+
+			for (std::filesystem::directory_iterator it(_currentDir); it != std::filesystem::directory_iterator(); ++it)
+			{
+				FileEntry entry;
+				entry.name = it->path().filename().string();
+				entry.fullPath = it->path().string();
+				entry.isDirectory = it->is_directory();
+
+				if (entry.isDirectory) dirs.push_back(entry);
+				else files.push_back(entry);
+			}
+
+			std::sort(dirs.begin(), dirs.end(), [](const FileEntry& a, const FileEntry& b) { return a.name < b.name; });
+			std::sort(files.begin(), files.end(), [](const FileEntry& a, const FileEntry& b) { return a.name < b.name; });
+
+			for (size_t i = 0; i < dirs.size(); i++) _entries.push_back(dirs[i]);
+			for (size_t i = 0; i < files.size(); i++) _entries.push_back(files[i]);
+		}
+
+		void FileExplorerPanel::navigateTo(const std::string& directory)
+		{
+			if (!isInsideRoot(directory)) return;
+			_currentDir = directory;
+			refreshEntries();
+		}
+
+		void FileExplorerPanel::navigateBack()
+		{
+			std::string parentStr = std::filesystem::path(_currentDir).parent_path().string();
+			if (!isInsideRoot(parentStr)) return;
+			_currentDir = parentStr;
+			refreshEntries();
+		}
+
+		void FileExplorerPanel::drawToolbar()
+		{
+			bool canGoBack = (_currentDir != _projectRoot) && isInsideRoot(std::filesystem::path(_currentDir).parent_path().string());
+
+			if (!canGoBack) ImGui::BeginDisabled();
+			if (ImGui::Button("< Back")) navigateBack();
+			if (!canGoBack) ImGui::EndDisabled();
+
+			ImGui::SameLine();
+			if (ImGui::Button("-")) { _iconZoom -= 0.1f; if (_iconZoom < 0.5f) _iconZoom = 0.5f; }
+			ImGui::SameLine();
+			ImGui::Text("%.0f%%", _iconZoom * 100.0f);
+			ImGui::SameLine();
+			if (ImGui::Button("+")) { _iconZoom += 0.1f; if (_iconZoom > 3.0f) _iconZoom = 3.0f; }
+
+			ImGui::SameLine();
+			std::string relativePath = std::filesystem::relative(_currentDir, _projectRoot).string();
+			if (relativePath == ".") relativePath = "/";
+			else relativePath = "/" + relativePath;
+			ImGui::Text("  %s", relativePath.c_str());
+		}
+
+		unsigned int FileExplorerPanel::getIconForEntry(const FileEntry& entry) const
+		{
+			if (entry.isDirectory) return EditorIcons::getIcon(std::string("resources/icons/folder.png"));
+			if (isSceneFile(entry.name)) return EditorIcons::getIcon(std::string("resources/icons/scene.png"));
+			if (entry.name.size() > 2 && entry.name.substr(entry.name.size() - 2) == ".h") return EditorIcons::getIcon(std::string("resources/icons/header.png"));
+			if (entry.name.size() > 4 && entry.name.substr(entry.name.size() - 4) == ".cpp") return EditorIcons::getIcon(std::string("resources/icons/cpp.png"));
+			return EditorIcons::getIcon(std::string("resources/icons/file.png"));
+		}
+
+		void FileExplorerPanel::drawEntries()
+		{
+			float iconSize = 48.0f * _iconZoom;
+			float textHeight = ImGui::GetTextLineHeight() * 2.0f;
+			float cellWidth = iconSize + 16.0f;
+			float cellHeight = iconSize + textHeight + 8.0f;
+			float padding = 4.0f;
+
+			ImGui::BeginChild("##FileList", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_None);
+
+			float availWidth = ImGui::GetContentRegionAvail().x;
+			int columns = (int)(availWidth / (cellWidth + padding));
+			if (columns < 1) columns = 1;
+
+			int col = 0;
+			bool clickedOnItem = false;
+			bool openItemMenu = false;
+
+			for (int i = 0; i < (int)_entries.size(); i++)
+			{
+				FileEntry& entry = _entries[i];
+				ImGui::PushID(i);
+
+				unsigned int iconTex = getIconForEntry(entry);
+				bool isSelected = (_selectedIndex == i);
+
+				// Cell area
+				ImVec2 cellStart = ImGui::GetCursorScreenPos();
+
+				if (isSelected)
+				{
+					ImGui::GetWindowDrawList()->AddRectFilled(cellStart, ImVec2(cellStart.x + cellWidth, cellStart.y + cellHeight), IM_COL32(50, 80, 130, 180), 4.0f);
+				}
+
+				ImGui::InvisibleButton("##cell", ImVec2(cellWidth, cellHeight));
+
+				// Double click
+				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+				{
+					_selectedIndex = i;
+					clickedOnItem = true;
+					onDoubleClick(entry);
+				}
+				else if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+				{
+					_selectedIndex = i;
+					clickedOnItem = true;
+				}
+
+				// Right-click -> flag (open popup outside PushID)
+				if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+				{
+					_selectedIndex = i;
+					clickedOnItem = true;
+					openItemMenu = true;
+				}
+
+				// Drag source
+				if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
+				{
+					_dragSourcePath = entry.fullPath;
+					ImGui::SetDragDropPayload("FILE_ENTRY", _dragSourcePath.c_str(), _dragSourcePath.size() + 1);
+					ImGui::Text("%s", entry.name.c_str());
+					ImGui::EndDragDropSource();
+				}
+
+				// Drop target (directories only)
+				if (entry.isDirectory && ImGui::BeginDragDropTarget())
+				{
+					const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("FILE_ENTRY");
+					if (payload)
+					{
+						std::string sourcePath((const char*)payload->Data);
+						std::string destPath = entry.fullPath + "/" + std::filesystem::path(sourcePath).filename().string();
+						if (sourcePath != destPath && std::filesystem::exists(sourcePath))
+						{
+							std::filesystem::rename(sourcePath, destPath);
+							refreshEntries();
+						}
+					}
+					ImGui::EndDragDropTarget();
+				}
+
+				// Keyboard shortcuts on selected
+				if (isSelected && ImGui::IsKeyPressed(ImGuiKey_Delete)) onDelete(entry);
+				if (isSelected && ImGui::IsKeyPressed(ImGuiKey_F2)) onRename(entry);
+
+				// Draw icon
+				if (iconTex != 0)
+				{
+					float iconX = cellStart.x + (cellWidth - iconSize) * 0.5f;
+					float iconY = cellStart.y + 2.0f;
+					ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)iconTex, ImVec2(iconX, iconY), ImVec2(iconX + iconSize, iconY + iconSize));
+				}
+
+				// Draw text
+				float textY = cellStart.y + iconSize + 4.0f;
+				ImVec2 textSize = ImGui::CalcTextSize(entry.name.c_str());
+				float textX = cellStart.x + (cellWidth - textSize.x) * 0.5f;
+				if (textX < cellStart.x) textX = cellStart.x;
+
+				ImGui::PushClipRect(ImVec2(cellStart.x, textY), ImVec2(cellStart.x + cellWidth, textY + textHeight), true);
+				ImGui::GetWindowDrawList()->AddText(ImVec2(textX, textY), IM_COL32(220, 220, 220, 255), entry.name.c_str());
+				ImGui::PopClipRect();
+
+				if (col < columns - 1) { ImGui::SameLine(0.0f, padding); col++; }
+				else col = 0;
+
+				ImGui::PopID();
+			}
+
+			// Empty space: deselect + background context menu + drop target
+			ImVec2 remaining = ImGui::GetContentRegionAvail();
+			if (remaining.y > 0)
+			{
+				ImGui::InvisibleButton("##emptySpace", remaining);
+
+				if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !clickedOnItem)
+				{
+					_selectedIndex = -1;
+				}
+				if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !clickedOnItem)
+				{
+					_selectedIndex = -1;
+					ImGui::OpenPopup("##BackgroundContext");
+				}
+
+				if (ImGui::BeginDragDropTarget())
+				{
+					const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("FILE_ENTRY");
+					if (payload)
+					{
+						std::string sourcePath((const char*)payload->Data);
+						std::string destPath = _currentDir + "/" + std::filesystem::path(sourcePath).filename().string();
+						if (sourcePath != destPath && std::filesystem::exists(sourcePath))
+						{
+							std::filesystem::rename(sourcePath, destPath);
+							refreshEntries();
+						}
+					}
+					ImGui::EndDragDropTarget();
+				}
+			}
+
+			if (openItemMenu) ImGui::OpenPopup("##ItemContext");
+			drawItemContextMenu();
+			drawBackgroundContextMenu();
+
+			ImGui::EndChild();
+		}
+
+		void FileExplorerPanel::drawItemContextMenu()
+		{
+			if (!ImGui::BeginPopup("##ItemContext")) return;
+
+			if (_selectedIndex >= 0 && _selectedIndex < (int)_entries.size())
+			{
+				FileEntry& entry = _entries[_selectedIndex];
+
+				if (entry.isDirectory)
+				{
+					if (ImGui::MenuItem("Open")) onDoubleClick(entry);
+					ImGui::Separator();
+				}
+
+				if (ImGui::MenuItem("Open in OS")) openFileWithOS(entry.fullPath);
+				ImGui::Separator();
+				if (ImGui::MenuItem("Rename  (F2)")) onRename(entry);
+				if (ImGui::MenuItem("Delete  (Del)")) onDelete(entry);
+			}
+
+			ImGui::EndPopup();
+		}
+
+		void FileExplorerPanel::drawBackgroundContextMenu()
+		{
+			if (!ImGui::BeginPopup("##BackgroundContext")) return;
+
+			std::vector<FileMenuOption>& options = getMenuOptions();
+			if (!options.empty())
+			{
+				MenuNode root;
+				for (size_t i = 0; i < options.size(); i++)
+				{
+					insertNode(root, options[i].path, options[i].callback);
+				}
+				renderTree(root, _currentDir);
+				ImGui::Separator();
+			}
+
+			if (ImGui::MenuItem("Refresh")) refreshEntries();
+			if (ImGui::MenuItem("Open in OS")) openFileWithOS(_currentDir);
+
+			ImGui::EndPopup();
+		}
+
+		void FileExplorerPanel::drawNameModal()
+		{
+			ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+			ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+			ImGui::SetNextWindowSize(ImVec2(350, 0));
+
+			if (!ImGui::BeginPopupModal("##NameModal", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) return;
+
+			ImGui::TextUnformatted(_modalTitle.c_str());
+			ImGui::Separator();
+			ImGui::Spacing();
+
+			if (_modalFocusInput)
+			{
+				ImGui::SetKeyboardFocusHere();
+				_modalFocusInput = false;
+			}
+
+			bool hasExt = !_modalExtension.empty();
+			float extWidth = hasExt ? ImGui::CalcTextSize(_modalExtension.c_str()).x + 8.0f : 0.0f;
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - extWidth);
+			bool enterPressed = ImGui::InputText("##modalName", _modalNameBuffer, sizeof(_modalNameBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
+
+			if (hasExt)
+			{
+				ImGui::SameLine();
+				ImGui::TextUnformatted(_modalExtension.c_str());
+			}
+
+			ImGui::Spacing();
+			ImGui::Separator();
+			ImGui::Spacing();
+
+			float btnW = 80.0f;
+			float spacing = 8.0f;
+			ImGui::SetCursorPosX(ImGui::GetWindowWidth() - btnW * 2 - spacing - 16.0f);
+
+			if (ImGui::Button("Cancel", ImVec2(btnW, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+			{
+				ImGui::CloseCurrentPopup();
+			}
+
+			ImGui::SameLine(0.0f, spacing);
+
+			bool valid = std::strlen(_modalNameBuffer) > 0;
+			if (!valid) ImGui::BeginDisabled();
+			if (ImGui::Button("OK", ImVec2(btnW, 0)) || (enterPressed && valid))
+			{
+				std::string finalName = std::string(_modalNameBuffer) + _modalExtension;
+				if (_modalCallback) _modalCallback(finalName);
+				ImGui::CloseCurrentPopup();
+			}
+			if (!valid) ImGui::EndDisabled();
+
+			ImGui::EndPopup();
+		}
+
+		void FileExplorerPanel::onDoubleClick(const FileEntry& entry)
+		{
+			if (entry.isDirectory)
+			{
+				navigateTo(entry.fullPath);
+				return;
+			}
+
+			if (isSceneFile(entry.name))
+			{
+				SceneOpenedEvent event;
+				event.filePath = entry.fullPath;
+				Event::EventBus::publish(event);
+				return;
+			}
+
+			openFileWithOS(entry.fullPath);
+		}
+
+		void FileExplorerPanel::onDelete(const FileEntry& entry)
+		{
+			if (isSceneFile(entry.name))
+			{
+				SceneDeletedEvent event;
+				event.filePath = entry.fullPath;
+				Event::EventBus::publish(event);
+			}
+
+			if (isCodeFile(entry.name))
+			{
+				CodeFileDeletedEvent event;
+				event.filePath = entry.fullPath;
+				Event::EventBus::publish(event);
+			}
+
+			if (entry.isDirectory) std::filesystem::remove_all(entry.fullPath);
+			else std::filesystem::remove(entry.fullPath);
+
+			refreshEntries();
+		}
+
+		void FileExplorerPanel::onRename(const FileEntry& entry)
+		{
+			_modalTitle = "Rename";
+			_modalFocusInput = true;
+
+			std::string name = entry.name;
+			_modalExtension = "";
+
+			if (!entry.isDirectory)
+			{
+				size_t dot = name.rfind('.');
+				if (dot != std::string::npos && dot > 0)
+				{
+					_modalExtension = name.substr(dot);
+					name = name.substr(0, dot);
+				}
+			}
+
+			std::strncpy(_modalNameBuffer, name.c_str(), sizeof(_modalNameBuffer) - 1);
+			_modalNameBuffer[sizeof(_modalNameBuffer) - 1] = '\0';
+
+			std::string oldFullPath = entry.fullPath;
+			std::string oldName = entry.name;
+			_modalCallback = [this, oldFullPath, oldName](const std::string& newName) {
+				if (newName == oldName) return;
+				std::string newPath = std::filesystem::path(oldFullPath).parent_path().string() + "/" + newName;
+				std::filesystem::rename(oldFullPath, newPath);
+				if (isSceneFile(oldName) && !isSceneFile(newName))
+				{
+					SceneDeletedEvent evt;
+					evt.filePath = oldFullPath;
+					Event::EventBus::publish(evt);
+				}
+				if (isCodeFile(oldName))
+				{
+					CodeFileDeletedEvent evt;
+					evt.filePath = oldFullPath;
+					Event::EventBus::publish(evt);
+				}
+				if (isCodeFile(newName))
+				{
+					CodeFileCreatedEvent evt;
+					evt.filePath = newPath;
+					Event::EventBus::publish(evt);
+				}
+				refreshEntries();
+			};
+
+			_showNameModal = true;
+		}
+
+		void FileExplorerPanel::openFileWithOS(const std::string& filePath)
+		{
+			#ifdef _WIN32
+				ShellExecuteA(NULL, "open", filePath.c_str(), NULL, NULL, SW_SHOWNORMAL);
+			#elif __APPLE__
+				std::string command = "open \"" + filePath + "\"";
+				std::system(command.c_str());
+			#elif __linux__
+				std::string command = "xdg-open \"" + filePath + "\" &";
+				std::system(command.c_str());
+			#endif
+		}
+
+		bool FileExplorerPanel::isSceneFile(const std::string& filePath) const
+		{
+			if (filePath.size() < 6) return false;
+			return filePath.substr(filePath.size() - 6) == ".scene";
+		}
+
+		bool FileExplorerPanel::isCodeFile(const std::string& filePath) const
+		{
+			if (filePath.size() < 2) return false;
+			if (filePath.size() >= 4 && filePath.substr(filePath.size() - 4) == ".cpp") return true;
+			if (filePath.size() >= 4 && filePath.substr(filePath.size() - 4) == ".hpp") return true;
+			if (filePath.substr(filePath.size() - 2) == ".h") return true;
+			if (filePath.substr(filePath.size() - 2) == ".c") return true;
+			return false;
+		}
+
+		bool FileExplorerPanel::isInsideRoot(const std::string& path) const
+		{
+			std::filesystem::path canonical;
+			std::filesystem::path rootCanonical;
+
+			try
+			{
+				canonical = std::filesystem::weakly_canonical(path);
+				rootCanonical = std::filesystem::weakly_canonical(_projectRoot);
+			}
+			catch (...)
+			{
+				return false;
+			}
+
+			std::string canonicalStr = canonical.string();
+			std::string rootStr = rootCanonical.string();
+			if (canonicalStr.size() < rootStr.size()) return false;
+			return canonicalStr.substr(0, rootStr.size()) == rootStr;
+		}
+
+		std::string FileExplorerPanel::getIconsPath() const
+		{
+			std::string exePath;
+
+			#ifdef _WIN32
+				char buffer[MAX_PATH];
+				GetModuleFileNameA(NULL, buffer, MAX_PATH);
+				exePath = std::string(buffer);
+			#elif __APPLE__
+				char buffer[1024];
+				uint32_t size = sizeof(buffer);
+				_NSGetExecutablePath(buffer, &size);
+				exePath = std::string(buffer);
+			#elif __linux__
+				char buffer[1024];
+				ssize_t len = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+				if (len != -1)
+				{
+					buffer[len] = '\0';
+					exePath = std::string(buffer);
+				}
+			#endif
+
+			std::filesystem::path exeDir = std::filesystem::path(exePath).parent_path();
+			return exeDir.string() + "/resources/icons";
+		}
+
+		// ---- Default menu options (registered via macro) ----
+
+		REGISTER_FILE_MENU_OPTION("Create/Folder", [](const std::string& dir) {
+			PendingCreate& p = getPendingCreate();
+			p.active = true;
+			p.title = "Create Folder";
+			p.extension = "";
+			p.dir = dir;
+			p.onCreate = [](const std::string& d, const std::string& name) {
+				std::string path = d + "/" + name;
+				if (std::filesystem::exists(path)) { GESA_WARNING("Folder already exists: " + path); return; }
+				std::filesystem::create_directory(path);
+			};
+		});
+
+		REGISTER_FILE_MENU_OPTION("Create/Code/Header (.h)", [](const std::string& dir) {
+			PendingCreate& p = getPendingCreate();
+			p.active = true;
+			p.title = "Create Header";
+			p.extension = ".h";
+			p.dir = dir;
+			p.onCreate = [](const std::string& d, const std::string& name) {
+				std::string path = d + "/" + name;
+				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
+				std::ofstream file(path);
+				file << "#pragma once\n\n";
+				file.close();
+				CodeFileCreatedEvent event;
+				event.filePath = path;
+				Event::EventBus::publish(event);
+			};
+		});
+
+		REGISTER_FILE_MENU_OPTION("Create/Code/Source (.cpp)", [](const std::string& dir) {
+			PendingCreate& p = getPendingCreate();
+			p.active = true;
+			p.title = "Create Source";
+			p.extension = ".cpp";
+			p.dir = dir;
+			p.onCreate = [](const std::string& d, const std::string& name) {
+				std::string path = d + "/" + name;
+				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
+				std::ofstream file(path);
+				file << "\n";
+				file.close();
+				CodeFileCreatedEvent event;
+				event.filePath = path;
+				Event::EventBus::publish(event);
+			};
+		});
+
+		REGISTER_FILE_MENU_OPTION("Create/Data/Scene (.scene)", [](const std::string& dir) {
+			PendingCreate& p = getPendingCreate();
+			p.active = true;
+			p.title = "Create Scene";
+			p.extension = ".scene";
+			p.dir = dir;
+			p.onCreate = [](const std::string& d, const std::string& name) {
+				std::string path = d + "/" + name;
+				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
+				std::string baseName = name;
+				size_t dot = baseName.rfind('.');
+				if (dot != std::string::npos) baseName = baseName.substr(0, dot);
+				std::ofstream file(path);
+				file << "{\n";
+				file << "    \"name\": \"" << baseName << "\",\n";
+				file << "    \"bi\": 0,\n";
+				file << "    \"gameObjects\": []\n";
+				file << "}\n";
+				file.close();
+				SceneCreatedEvent event;
+				event.folderPath = d;
+				event.sceneName = baseName;
+				Event::EventBus::publish(event);
+			};
+		});
+
+		REGISTER_FILE_MENU_OPTION("Create/Generic File", [](const std::string& dir) {
+			PendingCreate& p = getPendingCreate();
+			p.active = true;
+			p.title = "Create File";
+			p.extension = "";
+			p.dir = dir;
+			p.onCreate = [](const std::string& d, const std::string& name) {
+				std::string path = d + "/" + name;
+				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
+				std::ofstream file(path);
+				file.close();
+			};
+		});
+	}
 }

@@ -4,6 +4,11 @@ namespace GESA
 {
     class Engine;
 
+    enum class ExecutionMode
+    {
+        Idle,Running,Error
+    };
+
     // Base interface representing the lifecycle of a system within the engine.
     class ISystem
     {

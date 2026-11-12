@@ -31,7 +31,7 @@ namespace GESA
 			Engine();
 			~Engine() = default;
 
-			bool configure(const std::string& configPath);
+			bool configure(const std::string& configPath, const std::string& executionMode);
 
 			void onInit() override;
 			void onUpdate() override;
@@ -50,5 +50,7 @@ namespace GESA
 			Scene::ISceneSystem* _sceneSystem = nullptr;
 
 			std::vector<Rendering::WindowConfig> _pendingWindows;
+
+			ExecutionMode _mode;
 	};
 }

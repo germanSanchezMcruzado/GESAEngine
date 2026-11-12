@@ -8,7 +8,6 @@
 namespace GESA
 {
 	class Engine;
-	namespace Editor { class EditorRuntime; }
 
 	namespace Scene
 	{
@@ -38,6 +37,9 @@ namespace GESA
 				static void unloadAdditive(uint64_t bi);
 				static void unloadAdditive(const std::string& name);
 				static void unload();
+
+				//config
+				ScenesConfig dumpConfig();
 
 				//Save
 				static void saveScene(uint64_t bi);
@@ -74,7 +76,6 @@ namespace GESA
 				static void setInstance(ISceneSystem* system);
 
 				friend class GESA::Engine;
-				friend class GESA::Editor::EditorRuntime;
 		};
 
 		template<typename T>

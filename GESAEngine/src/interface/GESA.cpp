@@ -1,3 +1,5 @@
+#include<filesystem>
+
 #include "GESA.h"
 #include "Engine.h"
 #include "interfaces/Log.h"
@@ -6,22 +8,24 @@ namespace GESA
 {
 	static Engine* _engine = nullptr;
 
-	void init()
+	bool init(const std::string& configAbsolutePath, const std::string& executionMode)
 	{
 		Logging::Log::setLevel(Logging::LogLevel::VERBOSE);
 
-		_engine = new Engine();
+		_engine = new Engine();	
 
-		if (!_engine->configure("engine_config.json"))
+		if (!_engine->configure(configAbsolutePath,executionMode))
 		{
 			GESA_ERROR("Engine failed to configure");
 			_engine->onDestroy();
 			delete _engine;
 			_engine = nullptr;
-			return;
+			return false;
 		}
 
 		_engine->onInit();
+
+		return true;
 	}
 
 	bool run()

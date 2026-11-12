@@ -13,7 +13,7 @@ namespace GESA
 		public:
 			EngineConfigurator(Engine* e);
 
-			bool configure(const std::string& path);
+			bool configure(const std::string& path, const std::string& executionMode);
 
 		private:
 			Engine* _engine;

@@ -1,14 +1,3 @@
-#ifdef _WIN32
-    #include <windows.h>      // GetModuleFileNameA, MAX_PATH
-#elif __linux__
-    #include <unistd.h>       // readlink
-    #include <limits.h>       // PATH_MAX
-#elif __APPLE__
-    #include <mach-o/dyld.h>  // _NSGetExecutablePath
-    #include <limits.h>       // PATH_MAX
-#endif
-
-
 #include "EngineConfigurator.h"
 #include "Engine.h"
 #include "interfaces/Time.h"
@@ -31,12 +20,26 @@ namespace GESA
 		_engine = e;
 	}
 
-	bool EngineConfigurator::configure(const std::string& path)
+	bool EngineConfigurator::configure(const std::string& configAbsolutePath, const std::string& executionMode)
 	{
-		File::FileHandle handle = File::File::open(path);
+		// Mount the project directory (parent of the config file)
+		std::filesystem::path configFilePath(configAbsolutePath);
+
+		if (!configFilePath.is_absolute())
+		{
+			GESA_ERROR("Config path must be absolute: " << configAbsolutePath);
+			return false;
+		}
+
+		std::string projectDir = configFilePath.parent_path().string();
+		_engine->_fileSystem->mount(projectDir);
+
+		std::string configFileName = configFilePath.filename().string();
+
+		File::FileHandle handle = File::File::open(configAbsolutePath);
 		if (handle.id == 0)
 		{
-			GESA_ERROR("Failed to open config file: " + path);
+			GESA_ERROR("Failed to open config file: " + configAbsolutePath);
 			return false;
 		}
 
@@ -45,7 +48,7 @@ namespace GESA
 
 		if (!result.succeeded())
 		{
-			GESA_ERROR("Failed to read config file: " + path);
+			GESA_ERROR("Failed to read config file: " + configAbsolutePath);
 			return false;
 		}
 
@@ -68,6 +71,16 @@ namespace GESA
 
 		const nlohmann::json& engine = config["engine"];
 
+		//mode
+		std::string modeString = executionMode;
+		_engine->_mode = modeString == "running" ? ExecutionMode::Running : modeString == "idle" ? ExecutionMode::Idle : ExecutionMode::Error;
+
+		if (_engine->_mode == ExecutionMode::Error)
+		{
+			GESA_ERROR("Engine mode not valid");
+			return false;
+		}
+
 		// Logging
 		if (engine.contains("logging"))
 		{
@@ -79,76 +92,60 @@ namespace GESA
 		}
 
 		// Window system
-		if (engine.contains("rendering"))
+		if (_engine->_mode == ExecutionMode::Running)
 		{
-			std::string windowSystemName = engine["rendering"].value("window_system", "");
-			if (windowSystemName.empty())
+			if (engine.contains("rendering"))
 			{
-				GESA_ERROR("No window_system specified in config");
-				return false;
-			}
-
-			_engine->_windowSystem = NameFactory<Rendering::IWindowSystem>::create(windowSystemName);
-			if (!_engine->_windowSystem)
-			{
-				GESA_ERROR("Unknown window system: " + windowSystemName);
-				return false;
-			}
-
-			// Store window configs for onInit
-			if (engine["rendering"].contains("windows"))
-			{
-				for (const nlohmann::json& w : engine["rendering"]["windows"])
+				std::string windowSystemName = engine["rendering"].value("window_system", "");
+				if (windowSystemName.empty())
 				{
-					Rendering::WindowConfig wc;
-					wc.name = w.value("name", "main");
-					wc.width = w.value("width", 1920);
-					wc.height = w.value("height", 1080);
-					wc.title = w.value("title", "GESAEngine");
-					_engine->_pendingWindows.push_back(wc);
+					GESA_ERROR("No window_system specified in config");
+					return false;
 				}
-			}
-		}
 
-		// Input
-		if (engine.contains("input"))
-		{
-			const nlohmann::json& input = engine["input"];
-
-			if (input.contains("input_systems"))
-			{
-				for (const std::string& providerName : input["input_systems"])
+				_engine->_windowSystem = NameFactory<Rendering::IWindowSystem>::create(windowSystemName);
+				if (!_engine->_windowSystem)
 				{
-					Input::IInputProvider* provider = NameFactory<Input::IInputProvider>::create(providerName);
-					if (!provider)
+					GESA_ERROR("Unknown window system: " + windowSystemName);
+					return false;
+				}
+
+				// Store window configs for onInit
+				if (engine["rendering"].contains("windows"))
+				{
+					for (const nlohmann::json& w : engine["rendering"]["windows"])
 					{
-						GESA_ERROR("Unknown input provider: " + providerName);
-						return false;
+						Rendering::WindowConfig wc;
+						wc.name = w.value("name", "main");
+						wc.width = w.value("width", 1920);
+						wc.height = w.value("height", 1080);
+						wc.title = w.value("title", "GESAEngine");
+						_engine->_pendingWindows.push_back(wc);
 					}
+				}
+			}
 
-					_engine->_inputSystem->registerProvider(providerName, provider);
+			// Input
+			if (engine.contains("input"))
+			{
+				const nlohmann::json& input = engine["input"];
+
+				if (input.contains("input_systems"))
+				{
+					for (const std::string& providerName : input["input_systems"])
+					{
+						Input::IInputProvider* provider = NameFactory<Input::IInputProvider>::create(providerName);
+						if (!provider)
+						{
+							GESA_ERROR("Unknown input provider: " + providerName);
+							return false;
+						}
+
+						_engine->_inputSystem->registerProvider(providerName, provider);
+					}
 				}
 			}
 		}
-
-		//File
-		#ifdef _WIN32
-			char buffer[MAX_PATH];
-			GetModuleFileNameA(NULL, buffer, MAX_PATH);
-		#elif __linux__
-			char buffer[PATH_MAX];
-			ssize_t len = readlink("/proc/self/exe", buffer, PATH_MAX);
-			buffer[len] = '\0';
-		#elif __APPLE__
-			char buffer[PATH_MAX];
-			uint32_t size = PATH_MAX;
-			_NSGetExecutablePath(buffer, &size);
-		#endif
-
-		std::filesystem::path exePath(buffer);
-		std::string exeDir = exePath.parent_path().string();
-
-		_engine->_fileSystem->mount(exeDir);
 
 		//Scene
 		if (engine.contains("scenes"))
@@ -189,6 +186,8 @@ namespace GESA
 				return false;
 			}
 		}
+
+		_engine->_sceneSystem->setExecutionMode(_engine->_mode);
 
 		GESA_LOG("Engine configured");
 		return true;

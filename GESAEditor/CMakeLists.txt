@@ -28,12 +28,19 @@ endif()
 
 target_link_libraries(GESAEditor PRIVATE
 	GESAEngine
-	GESAIOS_EngineAccess
-	GESAResource_EngineAccess
-	GESAGLFW_EngineAccess
-	GESAScene_EngineAccess
-	GESASerial_EngineAccess
+	GESAIOS
+	GESAResource
+	GESAGLFW
+	GESAScene
+	GESASerial
 	imgui::imgui
 	glfw
 	OpenGL::GL
+)
+
+# Copy resources to output directory
+add_custom_command(TARGET GESAEditor POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy_directory
+	${CMAKE_CURRENT_SOURCE_DIR}/resources
+	$<TARGET_FILE_DIR:GESAEditor>/resources
 )

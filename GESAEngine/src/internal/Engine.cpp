@@ -36,9 +36,9 @@ namespace GESA
 		GESA_VERBOSE("Engine created");
 	}
 
-	bool Engine::configure(const std::string& configPath)
+	bool Engine::configure(const std::string& configPath, const std::string& executionMode)
 	{
-		return _configurator->configure(configPath);		
+		return _configurator->configure(configPath,executionMode);		
 	}
 
 	void Engine::onInit()

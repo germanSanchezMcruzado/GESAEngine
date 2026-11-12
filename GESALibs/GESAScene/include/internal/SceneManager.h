@@ -3,8 +3,6 @@
 
 namespace GESA
 {
-	namespace Editor { class EditorRuntime; }
-
 	namespace Scene
 	{
 		/// <summary>
@@ -52,10 +50,12 @@ namespace GESA
 
                  IScene* getScene(uint64_t bi) override;
                  IScene* getScene(const std::string& name) override;
-
+                               
                  ScenesConfig SceneManager::dumpConfig() override;
 
             protected:
+
+                void setExecutionMode(ExecutionMode mode) override;
 
                 bool configure(ScenesConfig& config) override;
 
@@ -65,13 +65,9 @@ namespace GESA
                  //deletes scene and its registry
                  void removeScene(const std::string& name) override;
 
-                 //smell, editor calls it to avoid update ->change
-                 void flushScene(uint64_t sceneIndex) override;
-
             private:
 
 				friend class GESA::Engine;
-				friend class GESA::Editor::EditorRuntime; //GERMAN: smell, not a good idea to couple the editor now.
 
                 static uint64_t _globalSceneBuildingIndex;
                 static uint64_t _defaultBuildIndex;

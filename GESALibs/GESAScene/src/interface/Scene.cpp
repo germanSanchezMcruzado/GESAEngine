@@ -12,6 +12,7 @@ namespace GESA
 	namespace Scene
 	{
 		uint64_t Scene::_gId = 0;
+		ExecutionMode Scene::_mode = ExecutionMode::Running;
 
 		// ISystem
 		//IMPORTANT THIS DOES NOT call objs on init, it is supposed to be called on create or update, this init is supposed to happen later
@@ -31,6 +32,9 @@ namespace GESA
 
 		void Scene::onUpdate()
 		{
+			//if not running return
+			if (_mode != ExecutionMode::Running) return;
+
 			//Process pending deletes
 
 			processPendingDelete();
@@ -241,8 +245,6 @@ namespace GESA
 				return;
 			}
 
-			_pendingDeleteGameObjects.push_back(go);
-
 			//now get the transform by searching the graph
 			Transform* t = static_cast<Transform*>(go->getComponent(typeid(Transform)));
 			if (t != nullptr)
@@ -252,6 +254,14 @@ namespace GESA
 					remove(t->getChild(i)->getGameObject());
 				}
 				t->setParent(nullptr);
+			}
+
+			_pendingDeleteGameObjects.push_back(go);
+
+			//if in idle destory now (we reuse the function)
+			if (_mode == ExecutionMode::Idle)
+			{
+				processPendingDelete();
 			}
 		}
 
@@ -333,6 +343,7 @@ namespace GESA
 				return;
 			}
 
+			//if in running mode add to list
 			std::vector<std::pair<std::type_index, IComponent*>>::iterator it = std::find(_pendingDeleteComponent.begin(), _pendingDeleteComponent.end(), std::pair<std::type_index, IComponent*>(type,comp));
 
 			if (it != _pendingDeleteComponent.end())
@@ -344,6 +355,12 @@ namespace GESA
 			_pendingDeleteComponent.push_back(std::make_pair(type, comp));
 
 			g->getComponentsMap().erase(type); //we destroy it here to avoid loops and also the getComp will fail
+
+			//if in idle destory now (we reuse the function)
+			if (_mode == ExecutionMode::Idle)
+			{
+				processPendingDelete();
+			}
 		}
 	
 		std::vector<IGameObject*> Scene::getAllGameObjects()

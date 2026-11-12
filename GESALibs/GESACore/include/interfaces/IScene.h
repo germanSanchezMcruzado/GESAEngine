@@ -12,11 +12,6 @@ namespace GESA
     class Engine;
     class EngineConfigurator;
 
-    namespace Editor
-    {
-        class EditorRuntime;
-    }
-
     namespace Containers
     {
         class IPool; //interface of the Pool<> template
@@ -140,15 +135,12 @@ namespace GESA
 
                 virtual IComponent* addComponent(IGameObject* g, const std::type_index& type) = 0;
                 virtual void removeComponent(IGameObject* g, const std::type_index& type) = 0;
-
-                virtual void processPendingDelete() = 0; //to flush manually
         };
 
         class ISceneSystem : public ISystem
         {
             friend class GESA::Engine;
             friend class GESA::EngineConfigurator;
-			friend class GESA::Editor::EditorRuntime;
 
             public:
 
@@ -188,13 +180,14 @@ namespace GESA
 
             protected:
 
+                virtual void setExecutionMode(ExecutionMode mode) = 0;
+
+                //configuration
                 virtual bool configure(ScenesConfig& config) = 0;
 
                 virtual IScene* createScene(const std::string& name, const std::string& dir, uint64_t bi) = 0;
                 virtual IScene* createScene(const std::string& name, const std::string& dir) = 0;
                 virtual void removeScene(const std::string& name) = 0;
-
-                virtual void flushScene(uint64_t sceneIndex) = 0;
         };
 
         /// <summary>

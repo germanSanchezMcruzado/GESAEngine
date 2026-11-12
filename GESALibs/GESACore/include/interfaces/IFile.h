@@ -8,11 +8,6 @@ namespace GESA
 	class Engine;
 	class EngineConfigurator;
 
-	namespace Editor
-	{
-		class EditorRuntime;
-	}
-
 	namespace File
 	{
 		class File;
@@ -59,7 +54,6 @@ namespace GESA
 		{
 			friend class GESA::Engine;
 			friend class GESA::EngineConfigurator;
-			friend class GESA::Editor::EditorRuntime;
 			friend class File;
 
 			public:

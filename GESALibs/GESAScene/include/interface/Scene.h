@@ -53,6 +53,7 @@ namespace GESA
 				void processPendingDelete();
 
 				static uint64_t _gId;
+				static ExecutionMode _mode;
 
 				std::unordered_map<std::type_index, Containers::IPool*> _componentsPool;
 				Containers::IPool*  _gameObjects;

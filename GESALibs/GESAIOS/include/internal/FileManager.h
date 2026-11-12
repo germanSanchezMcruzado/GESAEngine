@@ -8,7 +8,6 @@
 namespace GESA
 {
     class Engine;
-	namespace Editor { class EditorRuntime; }
 
     namespace File
     {
@@ -40,8 +39,6 @@ namespace GESA
             private:
 
                 friend class GESA::Engine;
-				friend class GESA::Editor::EditorRuntime;
-
                 
                 bool isAbsolute(const std::string& path) const;
                 bool toRelative(const std::string& absolutePath, std::string& outRelative) const;
