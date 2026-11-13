@@ -73,7 +73,7 @@ namespace GESA
 				// Hierarchy
 				Transform* _parent = nullptr;
 				std::vector<Transform*> _children;
-				PROPERTY(uint64_t, _parentId, UINT64_MAX) //for loading unloading
+				PROPERTY(uint64_t, _parentId, UINT64_MAX, false) //for loading unloading
 		};
 		
 		REGISTER_COMPONENT(Transform, 512)

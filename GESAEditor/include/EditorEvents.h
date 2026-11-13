@@ -3,6 +3,11 @@
 
 namespace GESA
 {
+	namespace Scene
+	{
+		class GameObject;
+	}
+
 	namespace Editor
 	{
 		struct ProjectCreatedEvent
@@ -34,6 +39,7 @@ namespace GESA
 		struct SceneOpenedEvent
 		{
 			std::string filePath;
+			uint64_t bi;
 		};
 
 		struct CodeFileCreatedEvent
@@ -44,6 +50,11 @@ namespace GESA
 		struct CodeFileDeletedEvent
 		{
 			std::string filePath;
+		};
+
+		struct GameObjectSelectedEvent
+		{
+			Scene::GameObject* gO;
 		};
 	}
 }

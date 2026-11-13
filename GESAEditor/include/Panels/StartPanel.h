@@ -11,7 +11,7 @@ namespace GESA
 		class StartPanel : public IEditorPanel
 		{
 			public:
-				StartPanel(EditorApp* app);
+				StartPanel();
 				~StartPanel() override = default;
 
 				void onInit() override;
@@ -22,8 +22,6 @@ namespace GESA
 				void onOpenProject();
 				void onCreateProject();
 				void onExit();
-
-				EditorApp* _app;
 		};
 	}
 }

@@ -4,9 +4,9 @@
 int main()
 {
 	GESA::Editor::EditorApp app;
-	GESA::Editor::StartPanel startPanel(&app);
+	GESA::Editor::StartPanel* startPanel = new GESA::Editor::StartPanel();
 
-	app.addPanel(&startPanel);
+	app.addPanel(startPanel);
 
 	if (!app.init())
 	{

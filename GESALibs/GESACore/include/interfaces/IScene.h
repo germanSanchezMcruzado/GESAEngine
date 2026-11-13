@@ -158,9 +158,6 @@ namespace GESA
 
                 virtual void unload() = 0;
 
-                virtual void saveScene(uint64_t bi) = 0;
-                virtual void saveScene(const std::string& name) = 0;
-
                 virtual IGameObject* instantiate(const std::string& name, uint64_t scene) = 0;
                 virtual void remove(IGameObject* go) = 0;
 
@@ -178,6 +175,18 @@ namespace GESA
 
                 virtual ScenesConfig dumpConfig() = 0;
 
+                //Save
+				virtual void saveScene(uint64_t bi) = 0;
+				virtual void saveScene(const std::string& name) = 0;
+
+				//removing
+				virtual bool removeScene(uint64_t bi) = 0;
+				virtual bool removeScene(const std::string& name) = 0;
+
+				//renaming
+				virtual void renameScene(uint64_t bi, const std::string& newName) = 0;
+				virtual void moveScene(uint64_t b1, const std::string& newPath) = 0;
+
             protected:
 
                 virtual void setExecutionMode(ExecutionMode mode) = 0;
@@ -187,7 +196,6 @@ namespace GESA
 
                 virtual IScene* createScene(const std::string& name, const std::string& dir, uint64_t bi) = 0;
                 virtual IScene* createScene(const std::string& name, const std::string& dir) = 0;
-                virtual void removeScene(const std::string& name) = 0;
         };
 
         /// <summary>

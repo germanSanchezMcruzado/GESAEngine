@@ -6,6 +6,7 @@
 
 #include "EditorApp.h"
 #include "Panels/IEditorPanel.h"
+#include "Panels/GameObjectInspectorPanel.h"
 #include "Panels/SceneHierarchyPanel.h"
 #include "EditorProject.h"
 #include "EditorEvents.h"
@@ -133,10 +134,13 @@ namespace GESA
 			Event::EventBus::unsubscribe<ProjectOpenedEvent>(_subProjectOpened);
 			Event::EventBus::unsubscribe<ProjectExitEvent>(_subProjectExit);
 
-			for (IEditorPanel* panel : _panels)
+			for (int i = 0; i < _panels.size(); ++i)
 			{
-				panel->onDestroy();
+				_panels[i]->onDestroy();
+				delete _panels[i];
 			}
+
+			_panels.clear();
 
 			if (_project)
 			{
@@ -221,12 +225,6 @@ namespace GESA
 		{
 			_panels[0]->setActive(false);
 
-			EditorIcons::load("resources/icons");
-
-			FileExplorerPanel* fileExplorer = new FileExplorerPanel(_project->getProjectPath());
-			addPanel(fileExplorer);
-			fileExplorer->onInit();
-
 			//Init engine
 			if(!GESA::init(_project->getConfigPath(),"idle"))
 			{
@@ -234,6 +232,20 @@ namespace GESA
 				GESA_ERROR("Could not init engine with config file" << _project->getConfigPath());
 				return;
 			}
+
+			EditorIcons::load("resources/icons");
+
+			FileExplorerPanel* fileExplorer = new FileExplorerPanel(_project->getProjectPath());
+			addPanel(fileExplorer);
+			fileExplorer->onInit();
+
+			SceneHierarchyPanel* scenePanel = new SceneHierarchyPanel();
+			addPanel(scenePanel);
+			scenePanel->onInit();	
+
+			GameObjectInspectorPanel* goPanel = new GameObjectInspectorPanel();
+			addPanel(goPanel);
+			goPanel->onInit();
 
 			_started = true;
 		}

@@ -42,6 +42,18 @@ namespace GESA
 			_componentsMap[type] = component;
 			return component;
 		}
+	
+		const std::unordered_map<std::type_index, Component*> GameObject::getAllComponents()
+		{
+			std::unordered_map<std::type_index, Component*> map;
+
+			for (std::pair<std::type_index, IComponent*> pair : _componentsMap)
+			{
+				map[pair.first] = (Component*)(pair.second);
+			}
+
+			return map;
+		}
 
 		const std::string& GameObject::getName() const
 		{

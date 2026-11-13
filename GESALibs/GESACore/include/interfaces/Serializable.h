@@ -13,10 +13,10 @@ namespace GESA
 		{
 			std::type_index type;
 			std::string name;
+			bool exposed;
 			std::function<void*(void* obj)> getter;
-
 			PropertyInfo() : type(typeid(void)) {}
-			PropertyInfo(std::type_index t, std::string n, std::function<void*(void* obj)> g) : type(t), name(std::move(n)), getter(std::move(g)) {}
+			 PropertyInfo(std::type_index t, std::string n, bool e, std::function<void*(void* obj)> g) : type(t), name(std::move(n)), exposed(e), getter(std::move(g)) {}
 		};
 
 		/// <summary>
@@ -132,12 +132,20 @@ namespace GESA
 		//this MUST go after serializable
 		#define REGISTER_SERIALIZABLE(...) _GET_REG_SER_MACRO(__VA_ARGS__, _REGISTER_SERIALIZABLE_2, _REGISTER_SERIALIZABLE_1)(__VA_ARGS__)
 
-		#define PROPERTY(Type, Name, Default) \
+		#define EXPAND(x) x
+
+		#define PROPERTY(...) EXPAND(_GET_PROP_MACRO(__VA_ARGS__, _IMP_PROPERTY_FULL, _IMP_PROPERTY_DEFAULT)(__VA_ARGS__))
+		#define _GET_PROP_MACRO(_1, _2, _3, _4, NAME, ...) NAME
+
+		#define _IMP_PROPERTY_DEFAULT(Type, Name, Default) \
+			EXPAND(_IMP_PROPERTY_FULL(Type, Name, Default, true))
+
+		#define _IMP_PROPERTY_FULL(Type, Name, Default,exposed) \
 			Type Name = Default; \
 			struct _propReg_##Name { \
 				_propReg_##Name() { \
 					static bool once = []() { \
-						GESA::Serializable::SerializableRegistry::registerProperty(typeid(SelfType), { typeid(Type), #Name, \
+						GESA::Serializable::SerializableRegistry::registerProperty(typeid(SelfType), { typeid(Type), #Name, exposed, \
 							[](void* obj) -> void* { return &static_cast<SelfType*>(obj)->Name; } \
 						}); \
 						return true; \

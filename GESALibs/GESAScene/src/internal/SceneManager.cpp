@@ -22,11 +22,14 @@ namespace GESA
 		{
 			GESA_VERBOSE("SceneManager::onInit() - initialized, loading default scene");
 
-			load(_defaultBuildIndex);
-
-			if (!ensureLoaded(_defaultBuildIndex))
+			if (Scene::_mode == ExecutionMode::Running)
 			{
-				GESA_ERROR("SceneManager::onInit - could not load default scene");
+				load(_defaultBuildIndex);
+
+				if (!ensureLoaded(_defaultBuildIndex))
+				{
+					GESA_ERROR("SceneManager::onInit - could not load default scene");
+				}
 			}
 		}
 
@@ -198,7 +201,7 @@ namespace GESA
 			GESA_LOG("SceneManager::load - Scene loaded (exclusive): " << bi);
 		}
 
-		//Loads a scene modyfing the rest, unloading all (by name, loads from file if needed)
+		//Loads a scene modyfing the rest, unloading all (by name, loads from file if needed) loads from path OR name
 		void SceneManager::load(const std::string& name)
 		{
 			if (!ensureLoaded(name)) return;
@@ -361,9 +364,21 @@ namespace GESA
 		{
 			std::unordered_map<std::string, uint64_t>::iterator it = _nameToIdMap.find(name);
 
-			if (it == _nameToIdMap.end()) return nullptr;
+			if (it != _nameToIdMap.end())
+			{
+				return _scenes[it->second];
+			}
 
-			return _scenes[it->second];
+			// Try by path
+			for (std::pair<std::string, std::string> pair : _scenePaths)
+			{
+				if (pair.second == name)
+				{
+					return getScene(pair.first);
+				}
+			}
+
+			return nullptr;
 		}
 
 		// Protected
@@ -523,14 +538,20 @@ namespace GESA
 			return scene;
 		}
 
-		void SceneManager::removeScene(const std::string& name)
+		bool SceneManager::removeScene(const std::string& name)
 		{
 			IScene* s = getScene(name);
 
 			if (s == nullptr)
 			{
 				GESA_WARNING("SceneManager::removeScene - Scene not found: " << name);
-				return;
+				return false;
+			}
+
+			if (_biToNameMap.size() <= 1)
+			{
+				GESA_WARNING("SceneManager::removeScene - CANNOT REMOVE LAST SCENE, you must have minimum a default");
+				return false;
 			}
 
 			uint64_t bi = s->getBuildIndex();
@@ -548,7 +569,90 @@ namespace GESA
 			_loadedScenes.erase(name);
 			_scenePaths.erase(name);
 
+			//now you need to find the next default
+			_defaultBuildIndex = _biToNameMap.begin()->first;
+
 			GESA_LOG("SceneManager::removeScene - Scene removed: " << name << " (buildIndex: " << bi << ")");
+			GESA_LOG("SceneManager::removeScene - New default build index -> " << _defaultBuildIndex);
+			return true;
+		}
+
+		bool SceneManager::removeScene(uint64_t bi)
+		{
+			std::unordered_map<uint64_t, std::string>::iterator it = _biToNameMap.find(bi);
+			
+			if (it == _biToNameMap.end())
+			{
+				GESA_WARNING("SceneManager::removeScene - Scene not found: " << bi);
+				return false;
+			}
+
+			return removeScene(it->second);
+		}
+
+		//function that renames a scene from the path, do not call this outside editor
+		void SceneManager::renameScene(uint64_t bi, const std::string& newName)
+		{
+			if (_nameToIdMap.find(newName) != _nameToIdMap.end())
+			{
+				GESA_WARNING("SceneManager::renameScene - Trying to rename to an already existing scene");
+				return;
+			}
+
+			std::unordered_map<uint64_t, std::string>::iterator it = _biToNameMap.find(bi);
+			
+			if (it == _biToNameMap.end())
+			{
+				GESA_WARNING("SceneManager::renameScene - Scene not found: " << bi);
+				return;
+			}
+
+			//if the scene is loaded, change its name
+			IScene* s = getScene(bi);
+
+			if(s) s->setName(newName);
+
+			//loaded in memory
+			_loadedScenes[newName] = _loadedScenes[it->second];
+			_loadedScenes.erase(it->second);
+
+			//we erase last name
+			_nameToIdMap.erase(it->second);
+
+			//we erase the path
+			std::string path = _scenePaths[it->second];
+			_scenePaths.erase(it->second);
+
+			//we point the new name
+			_biToNameMap[bi] = newName;
+
+			_scenePaths[newName] = path;
+
+			_nameToIdMap[newName] = bi;
+		}
+
+		//function that moves a scene from the path, do not call this outside editor
+		void SceneManager::moveScene(uint64_t bi, const std::string& newPath)
+		{
+			std::unordered_map<uint64_t, std::string>::iterator it = _biToNameMap.find(bi);
+			
+			if (it == _biToNameMap.end())
+			{
+				GESA_WARNING("SceneManager::moveScene - Scene not found: " << bi);
+				return;
+			}
+
+			for (std::pair<std::string, std::string> pair : _scenePaths)
+			{
+				if (pair.second == newPath)
+				{
+					GESA_WARNING("SceneManager::moveScene - Already exsiting path" << bi);
+					return;
+				}
+			}
+
+			//we erase the path
+			_scenePaths[it->second] = newPath;
 		}
 
 		// Private
@@ -588,27 +692,42 @@ namespace GESA
 			GESA_LOG("SceneManager::registerScene - Scene registered with buildIndex: " << name << " (bi: " << bi << ", path: " << path << ")");
 		}
 
-		//Ensures a scene is loaded in memory, deserializes from file if needed
 		bool SceneManager::ensureLoaded(const std::string& name)
 		{
-			//Check if already loaded in memory
-			std::unordered_map<std::string, bool>::iterator loadedIt = _loadedScenes.find(name);
+			std::string fName = name;
+
+			// Try by path
+			std::unordered_map<std::string, std::string>::iterator pathIt = _scenePaths.find(name);
+			if (pathIt == _scenePaths.end())
+			{
+				for (std::pair<std::string, std::string> pair : _scenePaths)
+				{
+					if (pair.second == name)
+					{
+						fName = pair.first;
+						break;
+					}
+				}
+			}
+
+			// Check if already loaded in memory
+			std::unordered_map<std::string, bool>::iterator loadedIt = _loadedScenes.find(fName);
 
 			if (loadedIt != _loadedScenes.end() && loadedIt->second)
 			{
 				return true;
 			}
 
-			//Check if we have a path registered for this scene
-			std::unordered_map<std::string, std::string>::iterator pathIt = _scenePaths.find(name);
+			// Check if we have a path registered for this scene
+			pathIt = _scenePaths.find(fName);
 
 			if (pathIt == _scenePaths.end())
 			{
-				GESA_WARNING("SceneManager::ensureLoaded - No path registered for scene: " << name);
+				GESA_WARNING("SceneManager::ensureLoaded - No path registered for scene: " << fName);
 				return false;
 			}
-			
-			//Read the scene file
+
+			// Read the scene file
 			File::FileHandle handle = File::File::open(pathIt->second, File::FileMode::READ);
 			File::FileReadResult result = File::File::read(handle);
 			File::File::close(handle);
@@ -619,7 +738,7 @@ namespace GESA
 				return false;
 			}
 
-			//Parse JSON from file data
+			// Parse JSON from file data
 			nlohmann::json sceneJson;
 
 			try
@@ -632,19 +751,19 @@ namespace GESA
 				return false;
 			}
 
-			//Deserialize the scene
+			// Deserialize the scene
 			Scene* s = new Scene();
 			s->onInit();
 			SceneSerializer::deserialize(sceneJson, s);
 
-			//This scene was registered and has id and name
-			_loadedScenes[name] = true;
+			// This scene was registered and has id and name
+			_loadedScenes[fName] = true;
 			_scenes[s->getBuildIndex()] = s;
-			//when saving the bi is stored, it should be the same
-			if (s->getBuildIndex() != _nameToIdMap[name])
+
+			if (s->getBuildIndex() != _nameToIdMap[fName])
 			{
 				unloadScene(s);
-				GESA_WARNING("SceneManager::ensureLoaded - Scene loaded from file: " << name << " (buildIndex: " << s->getBuildIndex() << ") DOES NOT AGREE WITH THE config id map!!");
+				GESA_WARNING("SceneManager::ensureLoaded - Scene loaded from file: " << fName << " (buildIndex: " << s->getBuildIndex() << ") DOES NOT AGREE WITH THE config id map!!");
 				GESA_WARNING("SceneManager::ensureLoaded - Unloading scene!");
 				return false;
 			}
@@ -655,7 +774,7 @@ namespace GESA
 				if (t) t->setup();
 			}
 
-			GESA_LOG("SceneManager::ensureLoaded - Scene loaded from file: " << name << " (buildIndex: " << s->getBuildIndex() << ")");
+			GESA_LOG("SceneManager::ensureLoaded - Scene loaded from file: " << fName << " (buildIndex: " << s->getBuildIndex() << ")");
 			return true;
 		}
 
@@ -755,7 +874,13 @@ namespace GESA
 	
 		std::vector<IGameObject*> SceneManager::getAllGameObjects(uint64_t scene)
 		{
-			return _scenes[scene]->getAllGameObjects();
+			IScene* s = getScene(scene);
+			if (s == nullptr)
+			{
+				GESA_WARNING("SceneManager::getAllGameObjects - Scene not found: " << scene);
+				return {};
+			}
+			return s->getAllGameObjects();
 		}
 
 		std::vector<IGameObject*> SceneManager::getAllGameObjects(const std::string& name)

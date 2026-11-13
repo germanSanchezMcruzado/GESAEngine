@@ -11,7 +11,7 @@ namespace GESA
 {
 	namespace Editor
 	{
-		StartPanel::StartPanel(EditorApp* app) : _app(app)
+		StartPanel::StartPanel() 
 		{
 
 		}

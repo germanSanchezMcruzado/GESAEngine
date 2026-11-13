@@ -5,6 +5,8 @@ namespace GESA
 {
 	namespace Scene
 	{
+        class Scenes;
+
 		/// <summary>
 		/// Class that handles and manages scenes, a scene is a collections of objects and components
         /// each scene has a name and a build index, also each scene handles the pipeline for all of its objects and components, as also uses local pools for GOs and components
@@ -33,9 +35,6 @@ namespace GESA
                  void load(const std::string& name) override;
                  void unload() override;
 
-                 void saveScene(uint64_t bi) override;
-                 void saveScene(const std::string& name) override;
-
                  IGameObject* instantiate(const std::string& name, uint64_t scene) override;
                  void remove(IGameObject* go) override;
 
@@ -53,6 +52,18 @@ namespace GESA
                                
                  ScenesConfig SceneManager::dumpConfig() override;
 
+                //Save
+				void saveScene(uint64_t bi) override;
+				void saveScene(const std::string& name) override;
+
+				//removing
+				bool removeScene(uint64_t bi) override;
+				bool removeScene(const std::string& name) override;
+
+				//renaming
+				void renameScene(uint64_t bi, const std::string& newName) override;
+				void moveScene(uint64_t b1, const std::string& newPath) override;
+
             protected:
 
                 void setExecutionMode(ExecutionMode mode) override;
@@ -62,12 +73,10 @@ namespace GESA
                 IScene* createScene(const std::string& name, const std::string& dir, uint64_t bi) override;
                  IScene* createScene(const std::string& name, const std::string& dir) override;
 
-                 //deletes scene and its registry
-                 void removeScene(const std::string& name) override;
-
             private:
 
 				friend class GESA::Engine;
+                friend class Scenes;
 
                 static uint64_t _globalSceneBuildingIndex;
                 static uint64_t _defaultBuildIndex;

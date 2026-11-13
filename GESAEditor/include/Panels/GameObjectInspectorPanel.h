@@ -1,0 +1,43 @@
+#pragma once
+#include <typeindex>
+
+#include "Panels/IEditorPanel.h"
+#include "interfaces/Serializable.h"
+
+
+namespace GESA
+{
+	namespace Scene
+	{
+		class GameObject;
+		class Component;
+	}
+
+	namespace Editor
+	{
+		class GameObjectInspectorPanel : public IEditorPanel
+		{
+			public:
+				GameObjectInspectorPanel();
+				~GameObjectInspectorPanel() override = default;
+
+				void onInit() override;
+				void onDraw() override;
+				void onDestroy() override;
+
+				void setSelectedGameObject(Scene::GameObject* go);
+
+			private:
+				void drawHeader();
+				void drawComponents();
+				void drawComponent(Scene::Component* comp);
+				void drawComponentProperties(Scene::Component* comp);
+				void drawComponentProperty(Serializable::PropertyInfo& info, void *obj);
+				void drawAddComponentButton();
+				void drawAddComponentPopup();
+
+				Scene::GameObject* _selectedGO;
+				uint64_t _selectedGoSuscriptionId;
+		};
+	}
+}

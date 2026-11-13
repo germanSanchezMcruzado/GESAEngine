@@ -17,6 +17,7 @@ namespace GESA
 			static T* create(const std::string& name, void* mem = nullptr);
 			static T* create(const std::type_index& type, void* mem = nullptr);
 			static const std::type_index* getTypeIndex(const std::string& name);
+			static const std::string getName(const std::type_index& type);
 
 		private:
 			static std::unordered_map<std::string, CreatorFunc>& getNameMap();
@@ -60,6 +61,24 @@ namespace GESA
 		typename std::unordered_map<std::string, std::type_index>::iterator it = getNameToTypeMap().find(name);
 		if (it == getNameToTypeMap().end()) return nullptr;
 		return &it->second;
+	}
+
+	template <typename T>
+	const std::string NameFactory<T>::getName(const  std::type_index& type)
+	{
+		std::string ret = "unknown";
+
+		std::unordered_map<std::string, std::type_index>& tMap = getNameToTypeMap();
+
+		for (std::pair<std::string, std::type_index> pair : tMap)
+		{
+			if (pair.second == type)
+			{
+				ret = pair.first;
+			}
+		}
+
+		return ret;
 	}
 
 	template <typename T>

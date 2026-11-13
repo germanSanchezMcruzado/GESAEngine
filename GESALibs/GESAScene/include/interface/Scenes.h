@@ -28,6 +28,7 @@ namespace GESA
 				static const std::string& getSceneName(uint64_t bi);
 				static Scene* getScene(uint64_t bi);
 				static Scene* getScene(const std::string& name);
+				static uint64_t getDefaultSceneIndex();
 
 				//Scene loading
 				static void load(uint64_t bi);
@@ -44,6 +45,14 @@ namespace GESA
 				//Save
 				static void saveScene(uint64_t bi);
 				static void saveScene(const std::string& name);
+
+				//removing
+				static bool removeScene(uint64_t bi);
+				static bool removeScene(const std::string& name);
+
+				//renaming
+				static void renameScene(uint64_t bi, const std::string& newName);
+				static void moveScene(uint64_t b1, const std::string& newPath);
 
 				//GameObjects
 				static GameObject* instantiate(const std::string& name, uint64_t scene);

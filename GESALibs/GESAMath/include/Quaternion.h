@@ -14,7 +14,7 @@ namespace GESA
 			PROPERTY(float, x, 0)
 			PROPERTY(float, y, 0)
 			PROPERTY(float, z, 0)
-			PROPERTY(float,w,0)
+			PROPERTY(float, w ,0)
 
 			Quaternion() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
 			Quaternion(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}

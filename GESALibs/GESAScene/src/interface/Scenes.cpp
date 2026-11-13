@@ -63,6 +63,17 @@ namespace GESA
 			return (Scene*)s_instance->getScene(name);
 		}
 
+		uint64_t Scenes::getDefaultSceneIndex()
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getDefaultScene - Scene system not initialized");
+				return UINT64_MAX;
+			}
+
+			return SceneManager::_defaultBuildIndex;
+		}
+
 		// Scene loading
 		void Scenes::load(uint64_t bi)
 		{
@@ -175,6 +186,46 @@ namespace GESA
 			s_instance->saveScene(name);
 		}
 
+		bool Scenes::removeScene(uint64_t bi)
+		{
+			if (!s_instance)
+			{
+				GESA_WARNING("Scenes::removeScene - SceneManager not initialized");
+				return false;
+			}
+			return s_instance->removeScene(bi);
+		}
+
+		bool Scenes::removeScene(const std::string& name)
+		{
+			if (!s_instance)
+			{
+				GESA_WARNING("Scenes::removeScene - SceneManager not initialized");
+				return false;
+			}
+			return s_instance->removeScene(name);
+		}
+
+		void Scenes::renameScene(uint64_t bi, const std::string& newName)
+		{
+			if (!s_instance)
+			{
+				GESA_WARNING("Scenes::renameScene - SceneManager not initialized");
+				return;
+			}
+			s_instance->renameScene(bi, newName);
+		}
+
+		void Scenes::moveScene(uint64_t bi, const std::string& newPath)
+		{
+			if (!s_instance)
+			{
+				GESA_WARNING("Scenes::moveScene - SceneManager not initialized");
+				return;
+			}
+			s_instance->moveScene(bi, newPath);
+		}
+
 		// GameObjects
 		GameObject* Scenes::instantiate(const std::string& name, uint64_t scene)
 		{
@@ -270,8 +321,24 @@ namespace GESA
 			std::vector<IGameObject*> iObjects = s_instance->getAllGameObjects(scene);
 			std::vector<GameObject*> result;
 			result.reserve(iObjects.size());
+
 			for (IGameObject* obj : iObjects)
+			{
 				result.push_back(static_cast<GameObject*>(obj));
+			}
+			return result;
+		}
+
+		std::vector<GameObject*> Scenes::getAllGameObjects(const std::string& name)
+		{
+			std::vector<IGameObject*> iObjects = s_instance->getAllGameObjects(name);
+			std::vector<GameObject*> result;
+			result.reserve(iObjects.size());
+
+			for (IGameObject* obj : iObjects)
+			{
+				result.push_back(static_cast<GameObject*>(obj));
+			}
 			return result;
 		}
 

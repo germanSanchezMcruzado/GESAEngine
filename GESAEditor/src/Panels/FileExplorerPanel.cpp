@@ -523,7 +523,8 @@ namespace GESA
 			if (isSceneFile(entry.name))
 			{
 				SceneOpenedEvent event;
-				event.filePath = entry.fullPath;
+				event.filePath = std::filesystem::relative(entry.fullPath, _projectRoot).lexically_normal().string();
+				std::replace(event.filePath.begin(), event.filePath.end(), '\\', '/');
 				Event::EventBus::publish(event);
 				return;
 			}

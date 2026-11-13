@@ -8,6 +8,7 @@ namespace GESA
 	namespace Scene
 	{
 		class Scene;
+		class Component;
 
 		class GameObject : public IGameObject, public Activable
 		{
@@ -25,6 +26,8 @@ namespace GESA
 
 				template<typename T>
 				void removeComponent();
+
+				const std::unordered_map<std::type_index, Component*> getAllComponents();
 
 				const std::string& getName() const override;
 				void setName(const std::string& name) override;
