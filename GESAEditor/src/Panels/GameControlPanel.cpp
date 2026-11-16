@@ -1,0 +1,202 @@
+#pragma once
+#include<imgui.h>
+#include<filesystem>
+
+#include "Panels/GameControlPanel.h"
+#include "interfaces/Log.h"
+
+namespace GESA
+{
+	namespace Editor
+	{
+		GameControlPanel::GameControlPanel(const std::string& cmakeFile,const std::string& enginePath,const std::string& pName)
+		{
+			_cmakeFile = cmakeFile;
+			_enginePath = enginePath;
+			_projectName = pName;
+			_stopButton = EditorIcons::getIcon(std::string("resources/icons/stop.png"));
+			_playButton = EditorIcons::getIcon(std::string("resources/icons/play.png"));
+			_buildButton = EditorIcons::getIcon(std::string("resources/icons/build.png"));
+
+			_state = GameControlState::Paused;
+			_buildThread = nullptr;
+		}
+
+		void GameControlPanel::onInit()
+		{
+
+		}
+
+		void GameControlPanel::onDraw()
+		{
+			ImGui::Begin("GameControlPanel");
+
+			//Build toolbar
+			buildToolBar();
+
+			ImGui::End();
+		}
+
+		void GameControlPanel::onDestroy()
+		{
+
+		}
+
+		void GameControlPanel::buildToolBar()
+		{
+			if (_buildFinished)
+			{
+				_buildFinished = false;
+
+				if (_buildThread->joinable())
+				{
+					_buildThread->join();
+				}
+
+				delete _buildThread;
+				_buildThread = nullptr;
+			}
+
+			ImDrawList* drawList = ImGui::GetWindowDrawList();
+			drawList->ChannelsSplit(2);
+			drawList->ChannelsSetCurrent(1);
+
+			float totalWidth = (32 + ImGui::GetStyle().ItemSpacing.x) * 3;
+			float availWidth = ImGui::GetContentRegionAvail().x;
+			ImGui::SetCursorPosX((availWidth - totalWidth) * 0.5f);
+
+			ImGui::BeginGroup();
+
+			if(ImGui::ImageButton("##build", (ImTextureID)(intptr_t)_buildButton, ImVec2(32, 32)))
+			{
+				if (_state == GameControlState::Paused)
+				{
+					build();
+				}
+			}
+
+			ImGui::SameLine();
+
+			if(ImGui::ImageButton("##play", (ImTextureID)(intptr_t)_playButton, ImVec2(32, 32)))
+			{
+				if (_state == GameControlState::Paused)
+				{
+					play();
+				}
+			}
+
+			ImGui::SameLine();
+
+			if(ImGui::ImageButton("##stop", (ImTextureID)(intptr_t)_stopButton, ImVec2(32, 32)))
+			{
+				if (_state == GameControlState::Playing)
+				{
+					stop();
+				}
+			}
+
+			ImGui::EndGroup();
+			ImVec2 min = ImGui::GetItemRectMin();
+			ImVec2 max = ImGui::GetItemRectMax();
+			float windowLeft = ImGui::GetWindowPos().x;
+			float windowRight = windowLeft + ImGui::GetWindowSize().x;
+			drawList->ChannelsSetCurrent(0); 
+			drawList->AddRectFilled(ImVec2(windowLeft, min.y - 4), ImVec2(windowRight, max.y + 4), IM_COL32(30, 30, 30, 255));
+			drawList->ChannelsMerge();
+		}
+
+		void GameControlPanel::build()
+		{
+			if (_buildThread != nullptr)
+			{
+				return;
+			}
+
+			_state = GameControlState::Building;
+
+			GESA_LOG("GameControlPanel::build - build started");
+
+			_buildThread = new std::thread([this]() 
+				{
+					std::string bDir = _cmakeFile + "/out";
+
+					//bootstrap if does not exist
+					std::string vcpkgDir = _enginePath + "/vcpkg";
+
+					#ifdef _WIN32
+						std::string vcpkgExe = vcpkgDir + "/vcpkg.exe";
+						std::string bootstrap = "call \"" + vcpkgDir + "/bootstrap-vcpkg.bat\" -disableMetrics";
+					#else
+						std::string vcpkgExe = vcpkgDir + "/vcpkg";
+						std::string bootstrap = "\"" + vcpkgDir + "/bootstrap-vcpkg.sh\" -disableMetrics";
+					#endif
+
+					if (!std::filesystem::exists(vcpkgExe))
+					{
+						std::system(bootstrap.c_str());
+					}
+
+					std::string clean = "cmake -E rm -rf \"" + bDir + "\"";
+					std::system(clean.c_str());
+
+					std::string cmd = "cmake -S \"" + _cmakeFile + "\" -B \"" + bDir + "\""" -DCMAKE_TOOLCHAIN_FILE=\"" + vcpkgDir + "/scripts/buildsystems/vcpkg.cmake\"" " && cmake --build \"" + bDir + "\" 2>&1";
+
+					if ((std::system(cmd.c_str()) != 0))
+					{		
+						_state = GameControlState::Paused;
+						_buildFinished = true;
+						GESA_ERROR("GameControlPanel::build - build failed");
+					}
+					else
+					{					
+						_state = GameControlState::Paused;
+						_buildFinished = true;
+						GESA_LOG("GameControlPanel::build - build succeded");
+					}
+				}
+			);
+
+		}
+
+		void GameControlPanel::play()
+		{
+			std::string executablePath = _cmakeFile + "/out/Debug/" + _projectName + ".exe";
+			//launchs the game
+			#ifdef _WIN32
+				STARTUPINFO si = { sizeof(si) };
+				if (!CreateProcessA(executablePath.c_str(), NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &_gamePI))
+				{
+					GESA_ERROR("GameControlPanel::play - playing failed");
+					return;
+				}
+			#else
+				_gamePI = fork();
+				if (_gamePI < 0) return;
+				if (_gamePI == 0) {
+					execl(executablePath.c_str(), executablePath.c_str(), nullptr);
+					_exit(1);
+				}
+			#endif
+
+			_state = GameControlState::Playing;
+		}
+
+		void GameControlPanel::stop()
+		{
+			#ifdef _WIN32
+				TerminateProcess(_gamePI.hProcess, 0);
+				WaitForSingleObject(_gamePI.hProcess, INFINITE);
+				CloseHandle(_gamePI.hProcess);
+				CloseHandle(_gamePI.hThread);
+				_gamePI = {};
+			#else
+				::kill(_gamePI, SIGTERM);
+				waitpid(_gamePI, nullptr, 0);
+				_gamePI = 0;
+			#endif
+
+			_state = GameControlState::Paused;
+		}
+
+	}
+}

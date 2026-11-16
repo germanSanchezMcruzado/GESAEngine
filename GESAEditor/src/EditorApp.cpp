@@ -8,11 +8,13 @@
 #include "Panels/IEditorPanel.h"
 #include "Panels/GameObjectInspectorPanel.h"
 #include "Panels/SceneHierarchyPanel.h"
+#include "Panels/GameControlPanel.h"
 #include "EditorProject.h"
 #include "EditorEvents.h"
 #include "interfaces/EventBus.h"
 #include "interfaces/Log.h"
 #include "Panels/FileExplorerPanel.h"
+#include "Commands/Trash.h"
 #include "GESA.h"
 
 namespace GESA
@@ -246,6 +248,12 @@ namespace GESA
 			GameObjectInspectorPanel* goPanel = new GameObjectInspectorPanel();
 			addPanel(goPanel);
 			goPanel->onInit();
+
+			GameControlPanel* gCPanel = new GameControlPanel(_project->getProjectPath(),_project->getEnginePath(),_project->getProjectName());
+			addPanel(gCPanel);
+			gCPanel->onInit();
+
+			Trash::setRoot(_project->getProjectPath());
 
 			_started = true;
 		}

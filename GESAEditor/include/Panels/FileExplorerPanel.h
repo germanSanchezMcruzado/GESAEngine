@@ -1,18 +1,25 @@
 #pragma once
+#include <functional>
 
 #include "IEditorPanel.h"
 #include "EditorIcons.h"
-
-#include <string>
-#include <vector>
-#include <functional>
-#include <unordered_map>
+#include "FileExplorerCommands.h"
+#include "Commands/CommandExecutioner.h"
 
 namespace GESA
 {
 	namespace Editor
 	{
 
+		// TODO: command does not publish events on execute/undo/redo. External systems
+		// (SceneManager, code system, etc.) that track state by path may become
+		// inconsistent when the user undoes or redoes an action. Fix by adding
+		// optional onExecute / onUndo callbacks to the command, invoked by the panel
+		// at construction time.
+
+		/// <summary>
+		/// Simple file explorer class, navigates and manages folder and file deleting, creation, renaming and moving
+		/// </summary>
 		class FileExplorerPanel : public IEditorPanel
 		{
 			public:
@@ -39,6 +46,8 @@ namespace GESA
 					std::string path;
 					std::function<void(const std::string&)> callback;
 				};
+				
+				static std::vector<FileMenuOption>& getMenuOptions();
 
 				void refreshEntries();
 				void navigateTo(const std::string& directory);
@@ -47,6 +56,8 @@ namespace GESA
 				void onDoubleClick(const FileEntry& entry);
 				void onDelete(const FileEntry& entry);
 				void onRename(const FileEntry& entry);
+
+				void handleShortcuts();
 
 				void drawToolbar();
 				void drawEntries();
@@ -78,7 +89,7 @@ namespace GESA
 
 				std::string _dragSourcePath;
 
-				static std::vector<FileMenuOption>& getMenuOptions();
+				CommandExecutioner* _fileCommandExecutioner;
 		};
 
 		// Indirection macro for token pasting

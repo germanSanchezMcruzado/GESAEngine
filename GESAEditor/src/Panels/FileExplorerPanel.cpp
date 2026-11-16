@@ -1,17 +1,15 @@
-#include "Panels/FileExplorerPanel.h"
-#include "EditorApp.h"
-#include "EditorEvents.h"
-
-#include <interfaces/EventBus.h>
-#include <interfaces/Log.h>
-
 #include <imgui.h>
 #include <filesystem>
 #include <algorithm>
-#include <cstring>
-#include <cstdint>
 #include <fstream>
-#include <functional>
+
+#include "Panels/FileExplorerPanel.h"
+#include "Panels/FileExplorerCommands.h"
+#include "EditorApp.h"
+#include "EditorEvents.h"
+
+#include "interfaces/EventBus.h"
+#include "interfaces/Log.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -24,8 +22,6 @@
 	#include <unistd.h>
 #endif
 
-// ---- Anonymous namespace helpers ----
-
 namespace
 {
 	struct MenuNode
@@ -34,7 +30,11 @@ namespace
 		std::vector<MenuNode> children;
 		std::function<void(const std::string&)> callback;
 		bool isLeaf;
-		MenuNode() : isLeaf(false) {}
+
+		MenuNode()
+		{
+			isLeaf = false;
+		}
 	};
 
 	void insertNode(MenuNode& root, const std::string& path, std::function<void(const std::string&)> cb)
@@ -86,7 +86,10 @@ namespace
 			{
 				if (ImGui::BeginMenu(child.label.c_str()))
 				{
-					if (renderTree(child, dir)) invoked = true;
+					if (renderTree(child, dir))
+					{
+						invoked = true;
+					}
 					ImGui::EndMenu();
 				}
 			}
@@ -94,14 +97,14 @@ namespace
 		return invoked;
 	}
 
-	// Bridges static macro callbacks -> panel modal
 	struct PendingCreate
 	{
 		bool active = false;
 		std::string title;
 		std::string extension;
 		std::string dir;
-		std::function<void(const std::string&, const std::string&)> onCreate;
+		std::function<GESA::Editor::ICommand*(const std::string&, const std::string&)> makeCommand;
+		std::function<void(const std::string&, const std::string&)> onSuccess;
 	};
 
 	PendingCreate& getPendingCreate()
@@ -110,8 +113,6 @@ namespace
 		return pending;
 	}
 }
-
-// ---- FileExplorerPanel ----
 
 namespace GESA
 {
@@ -131,10 +132,17 @@ namespace GESA
 			getMenuOptions().push_back(option);
 		}
 
-		FileExplorerPanel::FileExplorerPanel(const std::string& projectRoot) : _projectRoot(projectRoot), _currentDir(projectRoot), _selectedIndex(-1), _iconZoom(1.0f), _showNameModal(false), _modalFocusInput(false)
+		FileExplorerPanel::FileExplorerPanel(const std::string& projectRoot)
 		{
+			_projectRoot = projectRoot;
+			_currentDir = projectRoot;
+			_selectedIndex = -1;
+			_iconZoom = 1.0f;
+			_showNameModal = false;
+			_modalFocusInput = false;
 			std::memset(_modalNameBuffer, 0, sizeof(_modalNameBuffer));
 			_active = true;
+			_fileCommandExecutioner = new CommandExecutioner();
 		}
 
 		void FileExplorerPanel::onInit()
@@ -150,7 +158,6 @@ namespace GESA
 			ImGui::Separator();
 			drawEntries();
 
-			// Pick up pending create request from macro callbacks
 			PendingCreate& pending = getPendingCreate();
 			if (pending.active)
 			{
@@ -158,17 +165,40 @@ namespace GESA
 				_modalExtension = pending.extension;
 				_modalFocusInput = true;
 				std::memset(_modalNameBuffer, 0, sizeof(_modalNameBuffer));
+
 				std::string dir = pending.dir;
-				std::function<void(const std::string&, const std::string&)> cb = pending.onCreate;
-				_modalCallback = [this, dir, cb](const std::string& finalName) {
-					cb(dir, finalName);
+				std::function<ICommand*(const std::string&, const std::string&)> makeCmd = pending.makeCommand;
+				std::function<void(const std::string&, const std::string&)> onSuccess = pending.onSuccess;
+
+				_modalCallback = [this, dir, makeCmd, onSuccess](const std::string& finalName) {
+					if (!makeCmd)
+					{
+						refreshEntries();
+						return;
+					}
+
+					ICommand* cmd = makeCmd(dir, finalName);
+					if (!cmd)
+					{
+						refreshEntries();
+						return;
+					}
+
+					if (_fileCommandExecutioner->execute(cmd))
+					{
+						if (onSuccess)
+						{
+							onSuccess(dir, finalName);
+						}
+					}
+
 					refreshEntries();
 				};
+
 				_showNameModal = true;
 				pending.active = false;
 			}
 
-			// Open modal at window level (not inside BeginChild)
 			if (_showNameModal)
 			{
 				ImGui::OpenPopup("##NameModal");
@@ -176,13 +206,44 @@ namespace GESA
 			}
 			drawNameModal();
 
+			handleShortcuts();
+
 			ImGui::End();
 			ImGui::PopStyleColor();
 		}
 
 		void FileExplorerPanel::onDestroy()
 		{
+			delete _fileCommandExecutioner;
+			_fileCommandExecutioner = nullptr;
+		}
 
+		void FileExplorerPanel::handleShortcuts()
+		{
+			if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
+			{
+				return;
+			}
+
+			ImGuiIO& io = ImGui::GetIO();
+			if (io.WantTextInput)
+			{
+				return;
+			}
+
+			bool ctrl = io.KeyCtrl;
+			bool shift = io.KeyShift;
+
+			if (ctrl && !shift && ImGui::IsKeyPressed(ImGuiKey_Z, false))
+			{
+				_fileCommandExecutioner->undo();
+				refreshEntries();
+			}
+			else if ((ctrl && shift && ImGui::IsKeyPressed(ImGuiKey_Z, false)) || (ctrl && ImGui::IsKeyPressed(ImGuiKey_Y, false)))
+			{
+				_fileCommandExecutioner->redo();
+				refreshEntries();
+			}
 		}
 
 		void FileExplorerPanel::refreshEntries()
@@ -190,7 +251,10 @@ namespace GESA
 			_entries.clear();
 			_selectedIndex = -1;
 
-			if (!std::filesystem::exists(_currentDir)) return;
+			if (!std::filesystem::exists(_currentDir))
+			{
+				return;
+			}
 
 			std::vector<FileEntry> dirs;
 			std::vector<FileEntry> files;
@@ -202,20 +266,36 @@ namespace GESA
 				entry.fullPath = it->path().string();
 				entry.isDirectory = it->is_directory();
 
-				if (entry.isDirectory) dirs.push_back(entry);
-				else files.push_back(entry);
+				if (entry.isDirectory)
+				{
+					dirs.push_back(entry);
+				}
+				else
+				{
+					files.push_back(entry);
+				}
 			}
 
 			std::sort(dirs.begin(), dirs.end(), [](const FileEntry& a, const FileEntry& b) { return a.name < b.name; });
 			std::sort(files.begin(), files.end(), [](const FileEntry& a, const FileEntry& b) { return a.name < b.name; });
 
-			for (size_t i = 0; i < dirs.size(); i++) _entries.push_back(dirs[i]);
-			for (size_t i = 0; i < files.size(); i++) _entries.push_back(files[i]);
+			for (size_t i = 0; i < dirs.size(); i++)
+			{
+				_entries.push_back(dirs[i]);
+			}
+
+			for (size_t i = 0; i < files.size(); i++)
+			{
+				_entries.push_back(files[i]);
+			}
 		}
 
 		void FileExplorerPanel::navigateTo(const std::string& directory)
 		{
-			if (!isInsideRoot(directory)) return;
+			if (!isInsideRoot(directory))
+			{
+				return;
+			}
 			_currentDir = directory;
 			refreshEntries();
 		}
@@ -223,7 +303,10 @@ namespace GESA
 		void FileExplorerPanel::navigateBack()
 		{
 			std::string parentStr = std::filesystem::path(_currentDir).parent_path().string();
-			if (!isInsideRoot(parentStr)) return;
+			if (!isInsideRoot(parentStr))
+			{
+				return;
+			}
 			_currentDir = parentStr;
 			refreshEntries();
 		}
@@ -232,30 +315,110 @@ namespace GESA
 		{
 			bool canGoBack = (_currentDir != _projectRoot) && isInsideRoot(std::filesystem::path(_currentDir).parent_path().string());
 
-			if (!canGoBack) ImGui::BeginDisabled();
-			if (ImGui::Button("< Back")) navigateBack();
-			if (!canGoBack) ImGui::EndDisabled();
+			if (!canGoBack)
+			{
+				ImGui::BeginDisabled();
+			}
+			if (ImGui::Button("< Back"))
+			{
+				navigateBack();
+			}
+			if (!canGoBack)
+			{
+				ImGui::EndDisabled();
+			}
 
 			ImGui::SameLine();
-			if (ImGui::Button("-")) { _iconZoom -= 0.1f; if (_iconZoom < 0.5f) _iconZoom = 0.5f; }
+
+			bool canUndo = _fileCommandExecutioner->canUndo();
+			if (!canUndo)
+			{
+				ImGui::BeginDisabled();
+			}
+			if (ImGui::Button("Undo"))
+			{
+				_fileCommandExecutioner->undo();
+				refreshEntries();
+			}
+			if (!canUndo)
+			{
+				ImGui::EndDisabled();
+			}
+
+			ImGui::SameLine();
+
+			bool canRedo = _fileCommandExecutioner->canRedo();
+			if (!canRedo)
+			{
+				ImGui::BeginDisabled();
+			}
+			if (ImGui::Button("Redo"))
+			{
+				_fileCommandExecutioner->redo();
+				refreshEntries();
+			}
+			if (!canRedo)
+			{
+				ImGui::EndDisabled();
+			}
+
+			ImGui::SameLine();
+
+			if (ImGui::Button("-"))
+			{
+				_iconZoom -= 0.1f;
+				if (_iconZoom < 0.5f)
+				{
+					_iconZoom = 0.5f;
+				}
+			}
+
 			ImGui::SameLine();
 			ImGui::Text("%.0f%%", _iconZoom * 100.0f);
 			ImGui::SameLine();
-			if (ImGui::Button("+")) { _iconZoom += 0.1f; if (_iconZoom > 3.0f) _iconZoom = 3.0f; }
+
+			if (ImGui::Button("+"))
+			{
+				_iconZoom += 0.1f;
+				if (_iconZoom > 3.0f)
+				{
+					_iconZoom = 3.0f;
+				}
+			}
 
 			ImGui::SameLine();
 			std::string relativePath = std::filesystem::relative(_currentDir, _projectRoot).string();
-			if (relativePath == ".") relativePath = "/";
-			else relativePath = "/" + relativePath;
+
+			if (relativePath == ".")
+			{
+				relativePath = "/";
+			}
+			else
+			{
+				relativePath = "/" + relativePath;
+			}
+
 			ImGui::Text("  %s", relativePath.c_str());
 		}
 
 		unsigned int FileExplorerPanel::getIconForEntry(const FileEntry& entry) const
 		{
-			if (entry.isDirectory) return EditorIcons::getIcon(std::string("resources/icons/folder.png"));
-			if (isSceneFile(entry.name)) return EditorIcons::getIcon(std::string("resources/icons/scene.png"));
-			if (entry.name.size() > 2 && entry.name.substr(entry.name.size() - 2) == ".h") return EditorIcons::getIcon(std::string("resources/icons/header.png"));
-			if (entry.name.size() > 4 && entry.name.substr(entry.name.size() - 4) == ".cpp") return EditorIcons::getIcon(std::string("resources/icons/cpp.png"));
+			if (entry.isDirectory)
+			{
+				return EditorIcons::getIcon(std::string("resources/icons/folder.png"));
+			}
+			if (isSceneFile(entry.name))
+			{
+				return EditorIcons::getIcon(std::string("resources/icons/scene.png"));
+			}
+			if (entry.name.size() > 2 && entry.name.substr(entry.name.size() - 2) == ".h")
+			{
+				return EditorIcons::getIcon(std::string("resources/icons/header.png"));
+			}
+			if (entry.name.size() > 4 && entry.name.substr(entry.name.size() - 4) == ".cpp")
+			{
+				return EditorIcons::getIcon(std::string("resources/icons/cpp.png"));
+			}
 			return EditorIcons::getIcon(std::string("resources/icons/file.png"));
 		}
 
@@ -271,7 +434,10 @@ namespace GESA
 
 			float availWidth = ImGui::GetContentRegionAvail().x;
 			int columns = (int)(availWidth / (cellWidth + padding));
-			if (columns < 1) columns = 1;
+			if (columns < 1)
+			{
+				columns = 1;
+			}
 
 			int col = 0;
 			bool clickedOnItem = false;
@@ -285,7 +451,6 @@ namespace GESA
 				unsigned int iconTex = getIconForEntry(entry);
 				bool isSelected = (_selectedIndex == i);
 
-				// Cell area
 				ImVec2 cellStart = ImGui::GetCursorScreenPos();
 
 				if (isSelected)
@@ -295,7 +460,6 @@ namespace GESA
 
 				ImGui::InvisibleButton("##cell", ImVec2(cellWidth, cellHeight));
 
-				// Double click
 				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
 				{
 					_selectedIndex = i;
@@ -308,7 +472,6 @@ namespace GESA
 					clickedOnItem = true;
 				}
 
-				// Right-click -> flag (open popup outside PushID)
 				if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
 				{
 					_selectedIndex = i;
@@ -316,7 +479,6 @@ namespace GESA
 					openItemMenu = true;
 				}
 
-				// Drag source
 				if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
 				{
 					_dragSourcePath = entry.fullPath;
@@ -325,28 +487,35 @@ namespace GESA
 					ImGui::EndDragDropSource();
 				}
 
-				// Drop target (directories only)
 				if (entry.isDirectory && ImGui::BeginDragDropTarget())
 				{
 					const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("FILE_ENTRY");
 					if (payload)
 					{
 						std::string sourcePath((const char*)payload->Data);
-						std::string destPath = entry.fullPath + "/" + std::filesystem::path(sourcePath).filename().string();
-						if (sourcePath != destPath && std::filesystem::exists(sourcePath))
+						std::string srcDir = std::filesystem::path(sourcePath).parent_path().string();
+						std::string fileName = std::filesystem::path(sourcePath).filename().string();
+						std::string destDir = entry.fullPath;
+
+						if (srcDir != destDir && std::filesystem::exists(sourcePath))
 						{
-							std::filesystem::rename(sourcePath, destPath);
+							FileMoveCommand* moveCmd = new FileMoveCommand(srcDir, fileName, destDir);
+							_fileCommandExecutioner->execute(moveCmd);
 							refreshEntries();
 						}
 					}
 					ImGui::EndDragDropTarget();
 				}
 
-				// Keyboard shortcuts on selected
-				if (isSelected && ImGui::IsKeyPressed(ImGuiKey_Delete)) onDelete(entry);
-				if (isSelected && ImGui::IsKeyPressed(ImGuiKey_F2)) onRename(entry);
+				if (isSelected && ImGui::IsKeyPressed(ImGuiKey_Delete))
+				{
+					onDelete(entry);
+				}
+				if (isSelected && ImGui::IsKeyPressed(ImGuiKey_F2))
+				{
+					onRename(entry);
+				}
 
-				// Draw icon
 				if (iconTex != 0)
 				{
 					float iconX = cellStart.x + (cellWidth - iconSize) * 0.5f;
@@ -354,23 +523,31 @@ namespace GESA
 					ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)iconTex, ImVec2(iconX, iconY), ImVec2(iconX + iconSize, iconY + iconSize));
 				}
 
-				// Draw text
 				float textY = cellStart.y + iconSize + 4.0f;
 				ImVec2 textSize = ImGui::CalcTextSize(entry.name.c_str());
 				float textX = cellStart.x + (cellWidth - textSize.x) * 0.5f;
-				if (textX < cellStart.x) textX = cellStart.x;
+				if (textX < cellStart.x)
+				{
+					textX = cellStart.x;
+				}
 
 				ImGui::PushClipRect(ImVec2(cellStart.x, textY), ImVec2(cellStart.x + cellWidth, textY + textHeight), true);
 				ImGui::GetWindowDrawList()->AddText(ImVec2(textX, textY), IM_COL32(220, 220, 220, 255), entry.name.c_str());
 				ImGui::PopClipRect();
 
-				if (col < columns - 1) { ImGui::SameLine(0.0f, padding); col++; }
-				else col = 0;
+				if (col < columns - 1)
+				{
+					ImGui::SameLine(0.0f, padding);
+					col++;
+				}
+				else
+				{
+					col = 0;
+				}
 
 				ImGui::PopID();
 			}
 
-			// Empty space: deselect + background context menu + drop target
 			ImVec2 remaining = ImGui::GetContentRegionAvail();
 			if (remaining.y > 0)
 			{
@@ -392,10 +569,14 @@ namespace GESA
 					if (payload)
 					{
 						std::string sourcePath((const char*)payload->Data);
-						std::string destPath = _currentDir + "/" + std::filesystem::path(sourcePath).filename().string();
-						if (sourcePath != destPath && std::filesystem::exists(sourcePath))
+						std::string srcDir = std::filesystem::path(sourcePath).parent_path().string();
+						std::string fileName = std::filesystem::path(sourcePath).filename().string();
+						std::string destDir = _currentDir;
+
+						if (srcDir != destDir && std::filesystem::exists(sourcePath))
 						{
-							std::filesystem::rename(sourcePath, destPath);
+							FileMoveCommand* moveCmd = new FileMoveCommand(srcDir, fileName, destDir);
+							_fileCommandExecutioner->execute(moveCmd);
 							refreshEntries();
 						}
 					}
@@ -403,7 +584,10 @@ namespace GESA
 				}
 			}
 
-			if (openItemMenu) ImGui::OpenPopup("##ItemContext");
+			if (openItemMenu)
+			{
+				ImGui::OpenPopup("##ItemContext");
+			}
 			drawItemContextMenu();
 			drawBackgroundContextMenu();
 
@@ -412,7 +596,10 @@ namespace GESA
 
 		void FileExplorerPanel::drawItemContextMenu()
 		{
-			if (!ImGui::BeginPopup("##ItemContext")) return;
+			if (!ImGui::BeginPopup("##ItemContext"))
+			{
+				return;
+			}
 
 			if (_selectedIndex >= 0 && _selectedIndex < (int)_entries.size())
 			{
@@ -420,14 +607,26 @@ namespace GESA
 
 				if (entry.isDirectory)
 				{
-					if (ImGui::MenuItem("Open")) onDoubleClick(entry);
+					if (ImGui::MenuItem("Open"))
+					{
+						onDoubleClick(entry);
+					}
 					ImGui::Separator();
 				}
 
-				if (ImGui::MenuItem("Open in OS")) openFileWithOS(entry.fullPath);
+				if (ImGui::MenuItem("Open in OS"))
+				{
+					openFileWithOS(entry.fullPath);
+				}
 				ImGui::Separator();
-				if (ImGui::MenuItem("Rename  (F2)")) onRename(entry);
-				if (ImGui::MenuItem("Delete  (Del)")) onDelete(entry);
+				if (ImGui::MenuItem("Rename  (F2)"))
+				{
+					onRename(entry);
+				}
+				if (ImGui::MenuItem("Delete  (Del)"))
+				{
+					onDelete(entry);
+				}
 			}
 
 			ImGui::EndPopup();
@@ -435,7 +634,10 @@ namespace GESA
 
 		void FileExplorerPanel::drawBackgroundContextMenu()
 		{
-			if (!ImGui::BeginPopup("##BackgroundContext")) return;
+			if (!ImGui::BeginPopup("##BackgroundContext"))
+			{
+				return;
+			}
 
 			std::vector<FileMenuOption>& options = getMenuOptions();
 			if (!options.empty())
@@ -449,8 +651,14 @@ namespace GESA
 				ImGui::Separator();
 			}
 
-			if (ImGui::MenuItem("Refresh")) refreshEntries();
-			if (ImGui::MenuItem("Open in OS")) openFileWithOS(_currentDir);
+			if (ImGui::MenuItem("Refresh"))
+			{
+				refreshEntries();
+			}
+			if (ImGui::MenuItem("Open in OS"))
+			{
+				openFileWithOS(_currentDir);
+			}
 
 			ImGui::EndPopup();
 		}
@@ -461,7 +669,10 @@ namespace GESA
 			ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 			ImGui::SetNextWindowSize(ImVec2(350, 0));
 
-			if (!ImGui::BeginPopupModal("##NameModal", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) return;
+			if (!ImGui::BeginPopupModal("##NameModal", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar))
+			{
+				return;
+			}
 
 			ImGui::TextUnformatted(_modalTitle.c_str());
 			ImGui::Separator();
@@ -500,14 +711,23 @@ namespace GESA
 			ImGui::SameLine(0.0f, spacing);
 
 			bool valid = std::strlen(_modalNameBuffer) > 0;
-			if (!valid) ImGui::BeginDisabled();
+			if (!valid)
+			{
+				ImGui::BeginDisabled();
+			}
 			if (ImGui::Button("OK", ImVec2(btnW, 0)) || (enterPressed && valid))
 			{
 				std::string finalName = std::string(_modalNameBuffer) + _modalExtension;
-				if (_modalCallback) _modalCallback(finalName);
+				if (_modalCallback)
+				{
+					_modalCallback(finalName);
+				}
 				ImGui::CloseCurrentPopup();
 			}
-			if (!valid) ImGui::EndDisabled();
+			if (!valid)
+			{
+				ImGui::EndDisabled();
+			}
 
 			ImGui::EndPopup();
 		}
@@ -534,22 +754,25 @@ namespace GESA
 
 		void FileExplorerPanel::onDelete(const FileEntry& entry)
 		{
-			if (isSceneFile(entry.name))
-			{
-				SceneDeletedEvent event;
-				event.filePath = entry.fullPath;
-				Event::EventBus::publish(event);
-			}
+			std::string dirPath = std::filesystem::path(entry.fullPath).parent_path().string();
 
-			if (isCodeFile(entry.name))
-			{
-				CodeFileDeletedEvent event;
-				event.filePath = entry.fullPath;
-				Event::EventBus::publish(event);
-			}
+			FileRemoveCommand* removeCommand = new FileRemoveCommand(dirPath, entry.name);
 
-			if (entry.isDirectory) std::filesystem::remove_all(entry.fullPath);
-			else std::filesystem::remove(entry.fullPath);
+			if (_fileCommandExecutioner->execute(removeCommand))
+			{
+				if (isSceneFile(entry.name))
+				{
+					SceneDeletedEvent event;
+					event.filePath = entry.fullPath;
+					Event::EventBus::publish(event);
+				}
+				if (isCodeFile(entry.name))
+				{
+					CodeFileDeletedEvent event;
+					event.filePath = entry.fullPath;
+					Event::EventBus::publish(event);
+				}
+			}
 
 			refreshEntries();
 		}
@@ -578,9 +801,22 @@ namespace GESA
 			std::string oldFullPath = entry.fullPath;
 			std::string oldName = entry.name;
 			_modalCallback = [this, oldFullPath, oldName](const std::string& newName) {
-				if (newName == oldName) return;
-				std::string newPath = std::filesystem::path(oldFullPath).parent_path().string() + "/" + newName;
-				std::filesystem::rename(oldFullPath, newPath);
+				if (newName == oldName)
+				{
+					return;
+				}
+
+				std::string folder = std::filesystem::path(oldFullPath).parent_path().string();
+				FileRenameCommand* renameCommand = new FileRenameCommand(folder, oldName, newName);
+
+				if (!_fileCommandExecutioner->execute(renameCommand))
+				{
+					refreshEntries();
+					return;
+				}
+
+				std::string newPath = (std::filesystem::path(folder) / newName).string();
+
 				if (isSceneFile(oldName) && !isSceneFile(newName))
 				{
 					SceneDeletedEvent evt;
@@ -599,6 +835,7 @@ namespace GESA
 					evt.filePath = newPath;
 					Event::EventBus::publish(evt);
 				}
+
 				refreshEntries();
 			};
 
@@ -620,17 +857,35 @@ namespace GESA
 
 		bool FileExplorerPanel::isSceneFile(const std::string& filePath) const
 		{
-			if (filePath.size() < 6) return false;
+			if (filePath.size() < 6)
+			{
+				return false;
+			}
 			return filePath.substr(filePath.size() - 6) == ".scene";
 		}
 
 		bool FileExplorerPanel::isCodeFile(const std::string& filePath) const
 		{
-			if (filePath.size() < 2) return false;
-			if (filePath.size() >= 4 && filePath.substr(filePath.size() - 4) == ".cpp") return true;
-			if (filePath.size() >= 4 && filePath.substr(filePath.size() - 4) == ".hpp") return true;
-			if (filePath.substr(filePath.size() - 2) == ".h") return true;
-			if (filePath.substr(filePath.size() - 2) == ".c") return true;
+			if (filePath.size() < 2)
+			{
+				return false;
+			}
+			if (filePath.size() >= 4 && filePath.substr(filePath.size() - 4) == ".cpp")
+			{
+				return true;
+			}
+			if (filePath.size() >= 4 && filePath.substr(filePath.size() - 4) == ".hpp")
+			{
+				return true;
+			}
+			if (filePath.substr(filePath.size() - 2) == ".h")
+			{
+				return true;
+			}
+			if (filePath.substr(filePath.size() - 2) == ".c")
+			{
+				return true;
+			}
 			return false;
 		}
 
@@ -651,7 +906,10 @@ namespace GESA
 
 			std::string canonicalStr = canonical.string();
 			std::string rootStr = rootCanonical.string();
-			if (canonicalStr.size() < rootStr.size()) return false;
+			if (canonicalStr.size() < rootStr.size())
+			{
+				return false;
+			}
 			return canonicalStr.substr(0, rootStr.size()) == rootStr;
 		}
 
@@ -682,19 +940,16 @@ namespace GESA
 			return exeDir.string() + "/resources/icons";
 		}
 
-		// ---- Default menu options (registered via macro) ----
-
 		REGISTER_FILE_MENU_OPTION("Create/Folder", [](const std::string& dir) {
 			PendingCreate& p = getPendingCreate();
 			p.active = true;
 			p.title = "Create Folder";
 			p.extension = "";
 			p.dir = dir;
-			p.onCreate = [](const std::string& d, const std::string& name) {
-				std::string path = d + "/" + name;
-				if (std::filesystem::exists(path)) { GESA_WARNING("Folder already exists: " + path); return; }
-				std::filesystem::create_directory(path);
+			p.makeCommand = [](const std::string& d, const std::string& name) -> GESA::Editor::ICommand* {
+				return new GESA::Editor::CreateDirectoryCommand(d, name);
 			};
+			p.onSuccess = nullptr;
 		});
 
 		REGISTER_FILE_MENU_OPTION("Create/Code/Header (.h)", [](const std::string& dir) {
@@ -703,14 +958,12 @@ namespace GESA
 			p.title = "Create Header";
 			p.extension = ".h";
 			p.dir = dir;
-			p.onCreate = [](const std::string& d, const std::string& name) {
-				std::string path = d + "/" + name;
-				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
-				std::ofstream file(path);
-				file << "#pragma once\n\n";
-				file.close();
+			p.makeCommand = [](const std::string& d, const std::string& name) -> ICommand* {
+				return new CreateFileCommand(d, name, "#pragma once\n\n");
+			};
+			p.onSuccess = [](const std::string& d, const std::string& name) {
 				CodeFileCreatedEvent event;
-				event.filePath = path;
+				event.filePath = (std::filesystem::path(d) / name).string();
 				Event::EventBus::publish(event);
 			};
 		});
@@ -721,14 +974,12 @@ namespace GESA
 			p.title = "Create Source";
 			p.extension = ".cpp";
 			p.dir = dir;
-			p.onCreate = [](const std::string& d, const std::string& name) {
-				std::string path = d + "/" + name;
-				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
-				std::ofstream file(path);
-				file << "\n";
-				file.close();
+			p.makeCommand = [](const std::string& d, const std::string& name) -> ICommand* {
+				return new CreateFileCommand(d, name, "\n");
+			};
+			p.onSuccess = [](const std::string& d, const std::string& name) {
 				CodeFileCreatedEvent event;
-				event.filePath = path;
+				event.filePath = (std::filesystem::path(d) / name).string();
 				Event::EventBus::publish(event);
 			};
 		});
@@ -739,19 +990,27 @@ namespace GESA
 			p.title = "Create Scene";
 			p.extension = ".scene";
 			p.dir = dir;
-			p.onCreate = [](const std::string& d, const std::string& name) {
-				std::string path = d + "/" + name;
-				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
+			p.makeCommand = [](const std::string& d, const std::string& name) -> ICommand* {
 				std::string baseName = name;
 				size_t dot = baseName.rfind('.');
-				if (dot != std::string::npos) baseName = baseName.substr(0, dot);
-				std::ofstream file(path);
-				file << "{\n";
-				file << "    \"name\": \"" << baseName << "\",\n";
-				file << "    \"bi\": 0,\n";
-				file << "    \"gameObjects\": []\n";
-				file << "}\n";
-				file.close();
+				if (dot != std::string::npos)
+				{
+					baseName = baseName.substr(0, dot);
+				}
+				std::string content = "{\n";
+				content += "    \"name\": \"" + baseName + "\",\n";
+				content += "    \"bi\": 0,\n";
+				content += "    \"gameObjects\": []\n";
+				content += "}\n";
+				return new CreateFileCommand(d, name, content);
+			};
+			p.onSuccess = [](const std::string& d, const std::string& name) {
+				std::string baseName = name;
+				size_t dot = baseName.rfind('.');
+				if (dot != std::string::npos)
+				{
+					baseName = baseName.substr(0, dot);
+				}
 				SceneCreatedEvent event;
 				event.folderPath = d;
 				event.sceneName = baseName;
@@ -765,12 +1024,10 @@ namespace GESA
 			p.title = "Create File";
 			p.extension = "";
 			p.dir = dir;
-			p.onCreate = [](const std::string& d, const std::string& name) {
-				std::string path = d + "/" + name;
-				if (std::filesystem::exists(path)) { GESA_WARNING("File already exists: " + path); return; }
-				std::ofstream file(path);
-				file.close();
+			p.makeCommand = [](const std::string& d, const std::string& name) -> ICommand* {
+				return new CreateFileCommand(d, name);
 			};
+			p.onSuccess = nullptr;
 		});
 	}
 }

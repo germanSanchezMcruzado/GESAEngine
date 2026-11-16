@@ -15,6 +15,11 @@ namespace GESA
 
 	namespace Editor
 	{
+		/// <summary>
+		/// Class that holds the logic of object data visualization, modifies object data , visualizes it and 
+		/// manages the events to communicate with other panels.
+		/// It draws recursively all properties (public) fomr each component to set and get them
+		/// </summary>
 		class GameObjectInspectorPanel : public IEditorPanel
 		{
 			public:

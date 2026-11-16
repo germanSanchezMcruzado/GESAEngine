@@ -13,6 +13,10 @@
 #include "interfaces/NameFactory.h"
 #include "interfaces/IInput.h"
 
+//default systems
+#include "GLFWWindowSystem.h"
+#include "GLFWInputProvider.h"
+
 namespace GESA
 {
 	Engine::Engine()

@@ -241,6 +241,9 @@ namespace GESA
 			}
 
 			std::filesystem::copy(templatePath, destPath, std::filesystem::copy_options::recursive);
+
+			std::filesystem::copy(std::filesystem::path(enginePath) / "vcpkg.json", std::filesystem::path(destPath)/"vcpkg.json",std::filesystem::copy_options::overwrite_existing);
+
 			return true;
 		}
 
