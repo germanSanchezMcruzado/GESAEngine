@@ -34,7 +34,7 @@ namespace GESA
 
 		_engine->onUpdate();
 
-		return true;
+		return !_engine->shouldClose();
 	}
 
 	void shutdown()

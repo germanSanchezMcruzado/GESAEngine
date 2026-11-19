@@ -5,6 +5,7 @@
 #include "EditorIcons.h"
 #include "FileExplorerCommands.h"
 #include "Commands/CommandExecutioner.h"
+#include "Panels/MenuRegistry.h"
 
 namespace GESA
 {
@@ -23,14 +24,12 @@ namespace GESA
 		class FileExplorerPanel : public IEditorPanel
 		{
 			public:
-				FileExplorerPanel(const std::string& projectRoot);
+				FileExplorerPanel();
 				~FileExplorerPanel() override = default;
 
 				void onInit() override;
 				void onDraw() override;
 				void onDestroy() override;
-
-				static void registerMenuOption(const std::string& menuPath, std::function<void(const std::string&)> callback);
 
 			private:
 
@@ -40,14 +39,6 @@ namespace GESA
 					std::string fullPath;
 					bool isDirectory;
 				};
-
-				struct FileMenuOption
-				{
-					std::string path;
-					std::function<void(const std::string&)> callback;
-				};
-				
-				static std::vector<FileMenuOption>& getMenuOptions();
 
 				void refreshEntries();
 				void navigateTo(const std::string& directory);
@@ -73,7 +64,6 @@ namespace GESA
 				std::string getIconsPath() const;
 				unsigned int getIconForEntry(const FileEntry& entry) const;
 
-				std::string _projectRoot;
 				std::string _currentDir;
 				std::vector<FileEntry> _entries;
 
@@ -98,7 +88,7 @@ namespace GESA
 
 		#define REGISTER_FILE_MENU_OPTION(menuPath, callback) \
 			static bool FILE_MENU_CONCAT(_fileMenuReg_, __LINE__) = []() { \
-				GESA::Editor::FileExplorerPanel::registerMenuOption(menuPath, callback); \
+				GESA::Editor::MenuRegistry<GESA::Editor::FileExplorerPanel, const std::string&>::registerOption(menuPath, callback); \
 				return true; \
 			}()
 	}

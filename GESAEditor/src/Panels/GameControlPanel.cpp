@@ -3,17 +3,15 @@
 #include<filesystem>
 
 #include "Panels/GameControlPanel.h"
+#include "EditorProject.h"
 #include "interfaces/Log.h"
 
 namespace GESA
 {
 	namespace Editor
 	{
-		GameControlPanel::GameControlPanel(const std::string& cmakeFile,const std::string& enginePath,const std::string& pName)
+		GameControlPanel::GameControlPanel()
 		{
-			_cmakeFile = cmakeFile;
-			_enginePath = enginePath;
-			_projectName = pName;
 			_stopButton = EditorIcons::getIcon(std::string("resources/icons/stop.png"));
 			_playButton = EditorIcons::getIcon(std::string("resources/icons/play.png"));
 			_buildButton = EditorIcons::getIcon(std::string("resources/icons/build.png"));
@@ -79,6 +77,12 @@ namespace GESA
 
 			if(ImGui::ImageButton("##play", (ImTextureID)(intptr_t)_playButton, ImVec2(32, 32)))
 			{
+				//we must check if the user stopped the process manually
+				if (!isGameProcessRunning())
+				{
+					_state = GameControlState::Paused;
+				}
+
 				if (_state == GameControlState::Paused)
 				{
 					play();
@@ -118,10 +122,10 @@ namespace GESA
 
 			_buildThread = new std::thread([this]() 
 				{
-					std::string bDir = _cmakeFile + "/out";
+					std::string bDir = _project->getProjectPath() + "/out";
 
 					//bootstrap if does not exist
-					std::string vcpkgDir = _enginePath + "/vcpkg";
+					std::string vcpkgDir = _project->getEnginePath() + "/vcpkg";
 
 					#ifdef _WIN32
 						std::string vcpkgExe = vcpkgDir + "/vcpkg.exe";
@@ -139,7 +143,7 @@ namespace GESA
 					std::string clean = "cmake -E rm -rf \"" + bDir + "\"";
 					std::system(clean.c_str());
 
-					std::string cmd = "cmake -S \"" + _cmakeFile + "\" -B \"" + bDir + "\""" -DCMAKE_TOOLCHAIN_FILE=\"" + vcpkgDir + "/scripts/buildsystems/vcpkg.cmake\"" " && cmake --build \"" + bDir + "\" 2>&1";
+					std::string cmd = "cmake -S \"" + _project->getProjectPath() + "\" -B \"" + bDir + "\""" -DCMAKE_TOOLCHAIN_FILE=\"" + vcpkgDir + "/scripts/buildsystems/vcpkg.cmake\"" " && cmake --build \"" + bDir + "\" 2>&1";
 
 					if ((std::system(cmd.c_str()) != 0))
 					{		
@@ -160,7 +164,7 @@ namespace GESA
 
 		void GameControlPanel::play()
 		{
-			std::string executablePath = _cmakeFile + "/out/Debug/" + _projectName + ".exe";
+			std::string executablePath = _project->getProjectPath() + "/out/Debug/" + _project->getProjectName() + ".exe";
 			//launchs the game
 			#ifdef _WIN32
 				STARTUPINFO si = { sizeof(si) };
@@ -196,6 +200,47 @@ namespace GESA
 			#endif
 
 			_state = GameControlState::Paused;
+		}
+
+		//checks if the process is already launched or not
+		bool GameControlPanel::isGameProcessRunning()
+		{
+			#ifdef _WIN32
+
+				if (_gamePI.hProcess == NULL)
+				{
+					return false;
+				}
+
+				DWORD result = WaitForSingleObject(_gamePI.hProcess, 0);
+				
+				if (result == WAIT_TIMEOUT)
+				{
+					return true;
+				}
+
+				CloseHandle(_gamePI.hProcess);
+				CloseHandle(_gamePI.hThread);
+				_gamePI = {};
+
+				return false;
+
+			#else
+
+				if (_gamePI <= 0)
+				{
+					return false;
+				}
+
+				int status;
+				pid_t r = waitpid(_gamePI, &status, WNOHANG);
+				if (r == 0)
+					return true;
+
+				_gamePI = 0;
+				return false;
+
+			#endif
 		}
 
 	}

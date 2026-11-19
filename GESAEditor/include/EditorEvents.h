@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <cstdint>
 
 namespace GESA
 {
@@ -10,6 +11,8 @@ namespace GESA
 
 	namespace Editor
 	{
+		// Project
+
 		struct ProjectCreatedEvent
 		{
 			std::string folderPath;
@@ -21,9 +24,15 @@ namespace GESA
 			std::string gesaFilePath;
 		};
 
+		struct ProjectSavedEvent
+		{
+		};
+
 		struct ProjectExitEvent
 		{
 		};
+
+		// Scene
 
 		struct SceneCreatedEvent
 		{
@@ -31,16 +40,18 @@ namespace GESA
 			std::string sceneName;
 		};
 
-		struct SceneDeletedEvent
-		{
-			std::string filePath;
-		};
-
 		struct SceneOpenedEvent
 		{
 			std::string filePath;
 			uint64_t bi;
 		};
+
+		struct SceneDeletedEvent
+		{
+			std::string filePath;
+		};
+
+		// Code Files
 
 		struct CodeFileCreatedEvent
 		{
@@ -52,9 +63,17 @@ namespace GESA
 			std::string filePath;
 		};
 
+		// Editor
+
 		struct GameObjectSelectedEvent
 		{
 			Scene::GameObject* gO;
+		};
+
+		// Settings
+		struct SettingsOpenedEvent
+		{
+
 		};
 	}
 }

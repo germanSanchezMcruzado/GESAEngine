@@ -6,6 +6,7 @@
 #include "Panels/FileExplorerPanel.h"
 #include "Panels/FileExplorerCommands.h"
 #include "EditorApp.h"
+#include "EditorProject.h"
 #include "EditorEvents.h"
 
 #include "interfaces/EventBus.h"
@@ -24,56 +25,14 @@
 
 namespace
 {
-	struct MenuNode
-	{
-		std::string label;
-		std::vector<MenuNode> children;
-		std::function<void(const std::string&)> callback;
-		bool isLeaf;
+	using FileMenuNode = GESA::Editor::MenuNode<const std::string&>;
 
-		MenuNode()
-		{
-			isLeaf = false;
-		}
-	};
-
-	void insertNode(MenuNode& root, const std::string& path, std::function<void(const std::string&)> cb)
-	{
-		size_t slash = path.find('/');
-		if (slash == std::string::npos)
-		{
-			MenuNode leaf;
-			leaf.label = path;
-			leaf.callback = cb;
-			leaf.isLeaf = true;
-			root.children.push_back(leaf);
-			return;
-		}
-
-		std::string segment = path.substr(0, slash);
-		std::string rest = path.substr(slash + 1);
-
-		for (size_t i = 0; i < root.children.size(); i++)
-		{
-			if (root.children[i].label == segment && !root.children[i].isLeaf)
-			{
-				insertNode(root.children[i], rest, cb);
-				return;
-			}
-		}
-
-		MenuNode node;
-		node.label = segment;
-		root.children.push_back(node);
-		insertNode(root.children.back(), rest, cb);
-	}
-
-	bool renderTree(MenuNode& node, const std::string& dir)
+	bool renderTree(FileMenuNode& node, const std::string& dir)
 	{
 		bool invoked = false;
 		for (size_t i = 0; i < node.children.size(); i++)
 		{
-			MenuNode& child = node.children[i];
+			FileMenuNode& child = node.children[i];
 			if (child.isLeaf)
 			{
 				if (ImGui::MenuItem(child.label.c_str()))
@@ -118,24 +77,9 @@ namespace GESA
 {
 	namespace Editor
 	{
-		std::vector<FileExplorerPanel::FileMenuOption>& FileExplorerPanel::getMenuOptions()
+		FileExplorerPanel::FileExplorerPanel()
 		{
-			static std::vector<FileMenuOption> options;
-			return options;
-		}
-
-		void FileExplorerPanel::registerMenuOption(const std::string& menuPath, std::function<void(const std::string&)> callback)
-		{
-			FileMenuOption option;
-			option.path = menuPath;
-			option.callback = callback;
-			getMenuOptions().push_back(option);
-		}
-
-		FileExplorerPanel::FileExplorerPanel(const std::string& projectRoot)
-		{
-			_projectRoot = projectRoot;
-			_currentDir = projectRoot;
+			_currentDir = "";
 			_selectedIndex = -1;
 			_iconZoom = 1.0f;
 			_showNameModal = false;
@@ -147,6 +91,7 @@ namespace GESA
 
 		void FileExplorerPanel::onInit()
 		{
+			_currentDir = _project->getProjectPath();
 			refreshEntries();
 		}
 
@@ -313,7 +258,7 @@ namespace GESA
 
 		void FileExplorerPanel::drawToolbar()
 		{
-			bool canGoBack = (_currentDir != _projectRoot) && isInsideRoot(std::filesystem::path(_currentDir).parent_path().string());
+			bool canGoBack = (_currentDir != _project->getProjectPath()) && isInsideRoot(std::filesystem::path(_currentDir).parent_path().string());
 
 			if (!canGoBack)
 			{
@@ -387,7 +332,7 @@ namespace GESA
 			}
 
 			ImGui::SameLine();
-			std::string relativePath = std::filesystem::relative(_currentDir, _projectRoot).string();
+			std::string relativePath = std::filesystem::relative(_currentDir, _project->getProjectPath()).string();
 
 			if (relativePath == ".")
 			{
@@ -639,14 +584,9 @@ namespace GESA
 				return;
 			}
 
-			std::vector<FileMenuOption>& options = getMenuOptions();
-			if (!options.empty())
+			FileMenuNode& root = MenuRegistry<FileExplorerPanel, const std::string&>::getRoot();
+			if (!root.children.empty())
 			{
-				MenuNode root;
-				for (size_t i = 0; i < options.size(); i++)
-				{
-					insertNode(root, options[i].path, options[i].callback);
-				}
 				renderTree(root, _currentDir);
 				ImGui::Separator();
 			}
@@ -743,7 +683,7 @@ namespace GESA
 			if (isSceneFile(entry.name))
 			{
 				SceneOpenedEvent event;
-				event.filePath = std::filesystem::relative(entry.fullPath, _projectRoot).lexically_normal().string();
+				event.filePath = std::filesystem::relative(entry.fullPath, _project->getProjectPath()).lexically_normal().string();
 				std::replace(event.filePath.begin(), event.filePath.end(), '\\', '/');
 				Event::EventBus::publish(event);
 				return;
@@ -897,7 +837,7 @@ namespace GESA
 			try
 			{
 				canonical = std::filesystem::weakly_canonical(path);
-				rootCanonical = std::filesystem::weakly_canonical(_projectRoot);
+				rootCanonical = std::filesystem::weakly_canonical(_project->getProjectPath());
 			}
 			catch (...)
 			{
@@ -999,7 +939,7 @@ namespace GESA
 				}
 				std::string content = "{\n";
 				content += "    \"name\": \"" + baseName + "\",\n";
-				content += "    \"bi\": 0,\n";
+				content += "    \"bi\": " + std::to_string(UINT64_MAX)+ ", \n";
 				content += "    \"gameObjects\": []\n";
 				content += "}\n";
 				return new CreateFileCommand(d, name, content);

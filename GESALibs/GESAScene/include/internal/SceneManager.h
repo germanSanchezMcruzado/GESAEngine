@@ -70,8 +70,9 @@ namespace GESA
 
                 bool configure(ScenesConfig& config) override;
 
+                //creates new scenes
                 IScene* createScene(const std::string& name, const std::string& dir, uint64_t bi) override;
-                 IScene* createScene(const std::string& name, const std::string& dir) override;
+                IScene* createScene(const std::string& name, const std::string& dir) override;
 
             private:
 

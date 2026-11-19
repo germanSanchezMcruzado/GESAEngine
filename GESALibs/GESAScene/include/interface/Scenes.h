@@ -40,11 +40,13 @@ namespace GESA
 				static void unload();
 
 				//config
-				ScenesConfig dumpConfig();
+				static ScenesConfig dumpConfig();
 
 				//Save
 				static void saveScene(uint64_t bi);
 				static void saveScene(const std::string& name);
+
+                static Scene* createScene(const std::string& name, const std::string& dir);
 
 				//removing
 				static bool removeScene(uint64_t bi);

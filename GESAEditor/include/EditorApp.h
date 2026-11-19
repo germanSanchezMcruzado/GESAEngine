@@ -43,6 +43,8 @@ namespace GESA
 
 				bool _started;
 				bool _dockingLayoutReady;
+
+				int _toolBarHeight = 60;
 		};
 	}
 }

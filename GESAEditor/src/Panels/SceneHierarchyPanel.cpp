@@ -1,6 +1,8 @@
 #include <imgui.h>
+#include <filesystem>
 
 #include "Panels/SceneHierarchyPanel.h"
+#include "EditorProject.h"
 #include "GameObject.h"
 #include "Scene.h"
 #include "Scenes.h"
@@ -32,6 +34,22 @@ namespace GESA
 			_scenedOpenedSuscription = Event::EventBus::subscribe<SceneOpenedEvent>(
 				[this](const SceneOpenedEvent& event) {
 					loadScene(event.filePath);
+				}
+			);
+
+			_sceneCreatedSuscription = Event::EventBus::subscribe<SceneCreatedEvent>(
+				[this](const SceneCreatedEvent& event) {
+					std::filesystem::path rPath = std::filesystem::relative(event.folderPath, _project->getProjectName());
+					Scene::Scene* nS = Scene::Scenes::createScene(event.sceneName,rPath.string());
+					if (nS != nullptr)
+					{
+						GESA_LOG("Scene created");
+						loadScene(event.sceneName);
+					}
+					else
+					{
+						GESA_WARNING("Scene coult not be created");
+					}
 				}
 			);
 		}
@@ -359,7 +377,7 @@ namespace GESA
 
 			ImGui::SameLine(w * 0.75f); 
 
-			if (ImGui::Button("-",ImVec2(w*0.025f,15)) )
+			if (ImGui::Button("-",ImVec2(w*0.025f,25)) )
 			{
 				_iconZoom -= 0.1;
 			}
@@ -370,7 +388,7 @@ namespace GESA
 
 			ImGui::SameLine();
 
-			if (ImGui::Button("+",ImVec2(w*0.025f,15)) )
+			if (ImGui::Button("+",ImVec2(w*0.025f,25)) )
 			{
 				_iconZoom += 0.1;
 			}

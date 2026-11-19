@@ -7,7 +7,7 @@
 
 namespace GESA
 {
-	namespace Rendering
+	namespace Windowing
 	{
 		// Class that encapsulates a glfw window into a gesa iwindow
 		class GESAGLFWWindow : public IWindow

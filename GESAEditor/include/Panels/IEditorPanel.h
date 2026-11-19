@@ -4,6 +4,8 @@ namespace GESA
 {
 	namespace Editor
 	{
+		class EditorProject;
+
 		class IEditorPanel
 		{
 			public:
@@ -14,11 +16,14 @@ namespace GESA
 				virtual void onDestroy() = 0;
 
 				virtual void setActive(bool active);
-				
+
 				bool getActive();
+
+				void setProject(EditorProject* project);
 
 			protected:
 				bool _active;
+				EditorProject* _project = nullptr;
 		};
 	}
 }

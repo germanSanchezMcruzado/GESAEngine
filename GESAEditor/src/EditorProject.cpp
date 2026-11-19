@@ -1,7 +1,6 @@
 #include <fstream>
 #include <filesystem>
 #include <sstream>
-#include <nlohmann/json.hpp>
 
 #ifdef _WIN32
     #include <windows.h>
@@ -14,7 +13,11 @@
 
 #include "EditorProject.h"
 #include "interfaces/Log.h"
+#include "interfaces/EventBus.h"
+#include "EditorEvents.h"
 #include "GESA.h"
+
+#include "Scenes.h"
 
 namespace GESA
 {
@@ -22,6 +25,15 @@ namespace GESA
 	{
 		EditorProject::EditorProject() : _open(false)
 		{
+			_saveSID = Event::EventBus::subscribe<ProjectSavedEvent>( std::function<void(const ProjectSavedEvent&)>([this](const ProjectSavedEvent& e) {
+				save();
+				GESA_LOG("Project saved!");
+			}));
+		}
+
+		EditorProject::~EditorProject()
+		{
+			Event::EventBus::unsubscribe<ProjectSavedEvent>(_saveSID);
 		}
 
 		bool EditorProject::create(const std::string& folderPath, const std::string& projectName)
@@ -122,7 +134,9 @@ namespace GESA
 			GESA_LOG("Project opened: " + _projectName);
 			return true;
 		}
-
+		
+		//when we want to save the project we need to save the config file, as the main managers contains the truth of the editor project
+		//saving does not compile or modify the .gesa file, nor the cmake files.
 		bool EditorProject::save()
 		{
 			if (!_open)
@@ -131,8 +145,27 @@ namespace GESA
 				return false;
 			}
 
-			// TODO: dump current engine state to engineConfig.json
-			// via public API (dumpConfig from each system)
+			nlohmann::json engineConfig;
+
+			engineConfig["engine"] = nlohmann::json();
+
+			//we get the systems config
+			engineConfig["engine"]["input"] = getInputConfig();
+			engineConfig["engine"]["logging"] = getLoggingConfig();
+			engineConfig["engine"]["rendering"] = getWindowingConfig();
+			engineConfig["engine"]["scenes"] = getSceneConfig();
+
+			//now we must save them
+			std::ofstream oFileStream(_configPath,std::ofstream::out | std::ofstream::trunc);
+
+			if (!oFileStream.is_open())
+			{
+				GESA_WARNING("EditorProject::save - could not save project, config file does not exist");
+			}
+
+			oFileStream << engineConfig.dump(4);
+
+			oFileStream.close();
 
 			GESA_LOG("Project saved: " + _projectName);
 			return true;
@@ -320,6 +353,89 @@ namespace GESA
 
 			GESA_WARNING("Could not resolve engine path from exe location");
 			return "";
+		}
+
+		nlohmann::json EditorProject::getInputConfig()
+		{
+			//TODO
+			nlohmann::json inputConfig;
+			inputConfig["input_systems"] = nlohmann::json::array();
+			inputConfig["input_systems"].push_back("GLFWInputProvider");
+
+			return inputConfig;
+		}
+
+		nlohmann::json EditorProject::getSceneConfig()		
+		{
+			nlohmann::json sceneConfigJSON;
+			 
+			Scene::ScenesConfig scenesConfigDump = Scene::Scenes::dumpConfig();
+
+			sceneConfigJSON["defaultSceneIndex"] = scenesConfigDump.defaultSceneIndex;
+			sceneConfigJSON["maxGoId"] = scenesConfigDump.maxGoId;
+
+			sceneConfigJSON["scenes"] = nlohmann::json::array();
+
+			for (int i = 0; i < scenesConfigDump.scenes.size(); i++)
+			{
+				nlohmann::json sceneEntry;
+				Scene::SceneEntry& actual = scenesConfigDump.scenes[i];
+				sceneEntry["bi"] = actual.buildIndex;
+				sceneEntry["name"] = actual.name;
+				sceneEntry["path"] = actual.path;
+
+				sceneConfigJSON["scenes"].push_back(sceneEntry);
+			}
+
+			return sceneConfigJSON;
+		}
+
+		nlohmann::json EditorProject::getLoggingConfig()	
+		{
+			nlohmann::json loggingConfig;
+			
+			std::string finalLoggingConfig = "none";
+
+			switch (Logging::Log::getLevel())
+			{
+				case Logging::LogLevel::ERR:
+					finalLoggingConfig = "err";
+					break;
+
+				case Logging::LogLevel::VERBOSE:
+					finalLoggingConfig = "verbose";
+					break;
+
+				case Logging::LogLevel::WARN:
+					finalLoggingConfig = "warn";
+					break;
+
+				case Logging::LogLevel::INFO:
+					finalLoggingConfig = "info";
+					break;
+			}
+
+			loggingConfig["log_level"] = finalLoggingConfig;
+
+			return loggingConfig;
+		}
+
+		nlohmann::json EditorProject::getWindowingConfig()
+		{
+			//TODO
+			nlohmann::json renderingConfig;
+
+			renderingConfig["window_system"] = "GLFWWindowSystem";
+
+			nlohmann::json window;
+			window["name"] = "main";
+			window["title"] = _projectName;
+			window["width"] = 1920;
+			window["height"] = 1080;
+
+			renderingConfig["windows"] = nlohmann::json::array({ window });
+
+			return renderingConfig;
 		}
 	}
 }

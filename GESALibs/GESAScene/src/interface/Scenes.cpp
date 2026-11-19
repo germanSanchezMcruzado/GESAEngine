@@ -1,4 +1,5 @@
 #include "Scenes.h"
+#include "Scene.h"
 #include "SceneManager.h"
 #include "GameObject.h"
 #include "Component.h"
@@ -152,7 +153,7 @@ namespace GESA
 			s_instance->unload();
 		}
 
-		ScenesConfig dumpConfig()
+		ScenesConfig Scenes::dumpConfig()
 		{
 			if (!s_instance)
 			{
@@ -184,6 +185,17 @@ namespace GESA
 			}
 
 			s_instance->saveScene(name);
+		}
+
+		Scene* Scenes::createScene(const std::string& name, const std::string& dir)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::createScene - Scene system not initialized");
+				return nullptr;
+			}
+
+			return static_cast<Scene*>(s_instance->createScene(name, dir));
 		}
 
 		bool Scenes::removeScene(uint64_t bi)

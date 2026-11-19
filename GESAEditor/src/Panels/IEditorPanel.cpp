@@ -13,5 +13,10 @@ namespace GESA
 		{
 			return _active;
 		}
+
+		void IEditorPanel::setProject(EditorProject* project)
+		{ 
+			_project = project;
+		}
 	}
 }

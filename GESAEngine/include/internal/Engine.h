@@ -37,20 +37,24 @@ namespace GESA
 			void onUpdate() override;
 			void onDestroy() override;
 
+			bool shouldClose();
+
 		private:
 
 			friend class EngineConfigurator;
 
 			EngineConfigurator* _configurator;
 
-			Rendering::IWindowSystem* _windowSystem = nullptr;
+			Windowing::IWindowSystem* _windowSystem = nullptr;
 			Input::IInputSystem* _inputSystem = nullptr;
 			Resource::IResourceSystem* _resourceSystem = nullptr;
 			File::IFileSystem* _fileSystem = nullptr;
 			Scene::ISceneSystem* _sceneSystem = nullptr;
 
-			std::vector<Rendering::WindowConfig> _pendingWindows;
+			std::vector<Windowing::WindowConfig> _pendingWindows;
 
 			ExecutionMode _mode;
+
+			bool _shouldClose;
 	};
 }

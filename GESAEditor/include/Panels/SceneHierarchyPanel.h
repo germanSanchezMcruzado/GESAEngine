@@ -53,6 +53,7 @@ namespace GESA
 
 				//suscriptions
 				uint64_t _scenedOpenedSuscription;
+				uint64_t _sceneCreatedSuscription;
 
 				float _iconZoom;
 		};

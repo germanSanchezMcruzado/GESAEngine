@@ -9,11 +9,13 @@
 #include "Panels/GameObjectInspectorPanel.h"
 #include "Panels/SceneHierarchyPanel.h"
 #include "Panels/GameControlPanel.h"
+#include "Panels/SettingsPanel.h"
 #include "EditorProject.h"
 #include "EditorEvents.h"
 #include "interfaces/EventBus.h"
 #include "interfaces/Log.h"
 #include "Panels/FileExplorerPanel.h"
+#include "Panels/ToolBarPanel.h"
 #include "Commands/Trash.h"
 #include "GESA.h"
 
@@ -85,8 +87,12 @@ namespace GESA
 					}
 				
 					ImGuiViewport* viewport = ImGui::GetMainViewport();
-					ImGui::SetNextWindowPos(viewport->WorkPos);
-					ImGui::SetNextWindowSize(viewport->WorkSize);
+					ImVec2 dockPos = viewport->WorkPos;
+					dockPos.y += _toolBarHeight;
+					ImVec2 dockSize = viewport->WorkSize;
+					dockSize.y -= _toolBarHeight;
+					ImGui::SetNextWindowPos(dockPos);
+					ImGui::SetNextWindowSize(dockSize);
 					ImGui::SetNextWindowViewport(viewport->ID);
 
 					ImGuiWindowFlags dockspaceFlags = ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground;
@@ -215,6 +221,9 @@ namespace GESA
 			ImGuiIO& io = ImGui::GetIO();
 			io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
+			ImFont* defaultFont = io.Fonts->AddFontDefault(); 
+			defaultFont->Scale = 1.5f; 
+
 			ImGui::StyleColorsDark();
 
 			ImGui_ImplGlfw_InitForOpenGL(_window, true);
@@ -237,19 +246,34 @@ namespace GESA
 
 			EditorIcons::load("resources/icons");
 
-			FileExplorerPanel* fileExplorer = new FileExplorerPanel(_project->getProjectPath());
+			ToolBarPanel* toolBarPanel = new ToolBarPanel(_toolBarHeight);
+			toolBarPanel->setProject(_project);
+			addPanel(toolBarPanel);
+			toolBarPanel->onInit();
+
+			FileExplorerPanel* fileExplorer = new FileExplorerPanel();
+			fileExplorer->setProject(_project);
 			addPanel(fileExplorer);
 			fileExplorer->onInit();
 
+			SettingsPanel* settingsPanel = new SettingsPanel();
+			settingsPanel->setProject(_project);
+			addPanel(settingsPanel);
+			settingsPanel->onInit();
+			settingsPanel->setActive(false);
+
 			SceneHierarchyPanel* scenePanel = new SceneHierarchyPanel();
+			scenePanel->setProject(_project);
 			addPanel(scenePanel);
-			scenePanel->onInit();	
+			scenePanel->onInit();
 
 			GameObjectInspectorPanel* goPanel = new GameObjectInspectorPanel();
+			goPanel->setProject(_project);
 			addPanel(goPanel);
 			goPanel->onInit();
 
-			GameControlPanel* gCPanel = new GameControlPanel(_project->getProjectPath(),_project->getEnginePath(),_project->getProjectName());
+			GameControlPanel* gCPanel = new GameControlPanel();
+			gCPanel->setProject(_project);
 			addPanel(gCPanel);
 			gCPanel->onInit();
 

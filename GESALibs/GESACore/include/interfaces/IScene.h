@@ -22,6 +22,7 @@ namespace GESA
         class IGameObject;
         class Scene;
         class SceneManager;
+        class Scenes;
 
         struct SceneEntry
         {
@@ -140,7 +141,8 @@ namespace GESA
         class ISceneSystem : public ISystem
         {
             friend class GESA::Engine;
-            friend class GESA::EngineConfigurator;
+            friend class GESA::EngineConfigurator;  				
+            friend class Scenes;
 
             public:
 

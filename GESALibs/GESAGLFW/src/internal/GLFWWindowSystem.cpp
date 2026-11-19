@@ -4,7 +4,7 @@
 
 namespace GESA
 {
-	namespace Rendering
+	namespace Windowing
 	{
 		GLFWWindowSystem::GLFWWindowSystem()
 		{
@@ -97,7 +97,7 @@ namespace GESA
 			return nullptr;
 		}
 
-		size_t  GLFWWindowSystem::getNumberOfWindows() const
+		size_t GLFWWindowSystem::getNumberOfWindows() const
 		{
 			return _windows.size();
 		}

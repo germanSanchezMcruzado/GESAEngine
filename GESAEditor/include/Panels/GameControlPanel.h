@@ -24,14 +24,14 @@ namespace GESA
 		class GameControlPanel : public IEditorPanel
 		{
 			public:
-				GameControlPanel(const std::string& cmakeFile, const std::string& enginePath, const std::string& name);
+				GameControlPanel();
 				~GameControlPanel() override = default;
 
 				void onInit() override;
 				void onDraw() override;
 				void onDestroy() override;
 
-			private: 
+			private:
 
 				enum class GameControlState
 				{
@@ -44,9 +44,7 @@ namespace GESA
 				void play();
 				void stop();
 
-				std::string _cmakeFile;
-				std::string _enginePath;
-				std::string _projectName;
+				bool isGameProcessRunning();
 
 				unsigned int _stopButton;
 				unsigned int _playButton;

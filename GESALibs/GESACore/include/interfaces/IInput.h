@@ -12,6 +12,11 @@ namespace GESA
 	{
 		using IInputProviderListenerAddedCallback = std::function<void()>;
 		using IInputProviderListenerRemovedCallback = std::function<void()>;
+
+		struct InputConfig
+		{
+			std::vector<std::string> inputProviders;
+		};
 		
 		enum class ButtonState
 		{
@@ -106,11 +111,49 @@ namespace GESA
 				virtual void registerAlias(const InputMapState& mapId,std::string& aliasName,std::type_index& type) = 0;
 		};
 
+		class InputRegistry
+		{
+			public:
+
+				static void registerInputProvider(const std::string& name,std::type_index& tp)
+				{			
+					std::unordered_map<std::string, std::type_index>& map = getInputProvidersMap();
+
+					std::unordered_map<std::string, std::type_index>::iterator it = map.find(name);
+
+					if (it == map.end())
+					{
+						map.emplace(name, tp);
+					}
+				}
+
+				static std::vector<std::string> getAllProvidersNames()
+				{
+					std::vector<std::string> r;
+					for (std::pair<std::string, std::type_index> pair : getInputProvidersMap())
+					{
+						r.push_back(pair.first);
+					}
+
+					return r;
+				}
+
+			private:
+
+				static std::unordered_map<std::string, std::type_index>& getInputProvidersMap()
+				{
+					static std::unordered_map<std::string, std::type_index> providersMap;
+					return providersMap;
+				}
+
+		};
+
 		#define REGISTER_INPUT_PROVIDER(ClassName) \
 			static inline bool _regInput_##ClassName = []() { \
-				GESA::NameFactory<GESA::Input::IInputProvider>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void * mem) -> GESA::Input::IInputProvider* { \
-						if (mem) return new (mem) ClassName();\
-						return new ClassName();\
+				GESA::Input::InputRegistry::registerInputProvider(#ClassName, std::type_index(typeid(ClassName))); \
+				GESA::NameFactory<GESA::Input::IInputProvider>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void* mem) -> GESA::Input::IInputProvider* { \
+					if (mem) return new (mem) ClassName(); \
+					return new ClassName(); \
 				}); \
 				return true; \
 			}();

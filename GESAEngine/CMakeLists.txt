@@ -25,6 +25,7 @@ endif()
 target_link_libraries(GESAEngine PUBLIC
     GESACore
     GESAMath
+    GESAWindow
     GESAScene
     GESASerial
     GESAIOS
@@ -33,6 +34,7 @@ target_link_libraries(GESAEngine PUBLIC
 )
 
 target_link_libraries(GESAEngine PRIVATE
+    GESAWindow_EngineAccess
     GESAIOS_EngineAccess
     GESAResource_EngineAccess
     GESAGLFW_EngineAccess

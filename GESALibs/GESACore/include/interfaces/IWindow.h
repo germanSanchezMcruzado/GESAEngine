@@ -8,14 +8,21 @@ namespace GESA
 {
 	class Engine;
 
-	namespace Rendering
+	namespace Windowing
 	{
+
 		struct WindowConfig
 		{
 			std::string name;
 			int width;
 			int height;
 			std::string title;
+		};
+
+		struct WindowingConfig
+		{
+			std::string windowSystemName;
+			std::vector<WindowConfig> windowsConfigurations;
 		};
 
 		// Interface that serves to define the main functions of windows
@@ -42,7 +49,7 @@ namespace GESA
 
 		#define REGISTER_WINDOW_SYSTEM(ClassName) \
 			static inline bool _regWindow_##ClassName = []() { \
-				GESA::NameFactory<GESA::Rendering::IWindowSystem>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void * mem) -> GESA::Rendering::IWindowSystem* { \
+				GESA::NameFactory<GESA::Windowing::IWindowSystem>::registerType(#ClassName, std::type_index(typeid(ClassName)), [](void * mem) -> GESA::Windowing::IWindowSystem* { \
 					if (mem) return new (mem) ClassName();\
 					return new ClassName();\
 				}); \

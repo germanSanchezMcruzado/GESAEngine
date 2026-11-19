@@ -494,6 +494,8 @@ namespace GESA
 
 			scene->onInit();
 
+			saveScene(name);
+
 			GESA_LOG("SceneManager::createScene - Scene created: " << name << " (buildIndex: " << scene->getBuildIndex() << ")");
 
 			return scene;

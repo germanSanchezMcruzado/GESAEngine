@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_subdirectory(GESALibs/GESAMath)
 add_subdirectory(GESALibs/GESACore)
+add_subdirectory(GESALibs/GESAWindow)
 add_subdirectory(GESALibs/GESAScene)
 add_subdirectory(GESALibs/GESASerial)
 add_subdirectory(GESALibs/GESAIOS)

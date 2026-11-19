@@ -37,6 +37,8 @@ namespace GESA
 
 		_configurator = new EngineConfigurator(this);
 
+		_shouldClose = false;
+
 		GESA_VERBOSE("Engine created");
 	}
 
@@ -56,9 +58,9 @@ namespace GESA
 		{
 			_windowSystem->onInit();
 
-			for (const Rendering::WindowConfig& wc : _pendingWindows)
+			for (const Windowing::WindowConfig& wc : _pendingWindows)
 			{
-				Rendering::IWindow* window = _windowSystem->createWindow(wc);
+				Windowing::IWindow* window = _windowSystem->createWindow(wc);
 				if (!window)
 				{
 					GESA_ERROR("Failed to create window: " + wc.name);
@@ -82,6 +84,14 @@ namespace GESA
 
 		_inputSystem->onUpdate();
 		_sceneSystem->onUpdate();
+
+		if (_windowSystem)
+		{
+			if (_mode == ExecutionMode::Running)
+			{
+				_shouldClose = _windowSystem->getNumberOfWindows() == 0;
+			}
+		}
 	}
 
 	void Engine::onDestroy()
@@ -108,5 +118,10 @@ namespace GESA
 		_fileSystem = nullptr;
 
 		GESA_LOG("Engine destroyed");
+	}
+
+	bool Engine::shouldClose()
+	{
+		return _shouldClose;
 	}
 }

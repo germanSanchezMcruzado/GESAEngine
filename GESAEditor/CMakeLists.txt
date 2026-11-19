@@ -33,6 +33,7 @@ endif()
 target_link_libraries(GESAEditor PRIVATE
 	GESAEngine
 	GESAIOS
+	GESAWindow
 	GESAResource
 	GESAGLFW
 	GESAScene
