@@ -1,6 +1,8 @@
 #pragma once
-
 #include <nlohmann/json.hpp>
+
+#include "interfaces/IInput.h"
+#include "interfaces/IWindow.h"
 
 namespace GESA
 {
@@ -41,6 +43,9 @@ namespace GESA
 				nlohmann::json getLoggingConfig();
 				nlohmann::json getWindowingConfig();
 
+				Input::InputConfig _lastInputConfig; //depends on the last applied config
+				Windowing::WindowingConfig _lastWindowingConfig; //depends on the last applied config
+
 				std::string _projectName;
 				std::string _projectPath;
 				std::string _enginePath;
@@ -49,6 +54,7 @@ namespace GESA
 				bool _open;
 
 				unsigned int _saveSID;
+				unsigned int _settingsAppliedSID;
 		};
 	}
 }

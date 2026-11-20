@@ -13,6 +13,8 @@ namespace GESA
 		using IInputProviderListenerAddedCallback = std::function<void()>;
 		using IInputProviderListenerRemovedCallback = std::function<void()>;
 
+		class Input;
+
 		struct InputConfig
 		{
 			std::vector<std::string> inputProviders;
@@ -94,6 +96,7 @@ namespace GESA
 		{
 			friend class GESA::Engine;
 			friend class GESA::EngineConfigurator;
+			friend class Input;
 
 			public:
 
@@ -103,12 +106,14 @@ namespace GESA
 
 				virtual const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) = 0;
 
+				virtual std::vector<std::string> getRegisteredProvidersNames() = 0;
+
 			protected:
 
 				virtual void registerProvider(const std::string& name, IInputProvider* provider) = 0;
 				virtual void unregisterProvider(const std::string& name) = 0;
 
-				virtual void registerAlias(const InputMapState& mapId,std::string& aliasName,std::type_index& type) = 0;
+				virtual void registerAlias(const InputMapState& mapId, const std::string& aliasName, const std::type_index& type) = 0;
 		};
 
 		class InputRegistry
@@ -136,6 +141,16 @@ namespace GESA
 					}
 
 					return r;
+				}
+
+				static std::type_index getType(const std::string & name)
+				{
+					std::unordered_map<std::string, std::type_index> map = getInputProvidersMap();
+					std::unordered_map<std::string, std::type_index>::iterator it = map.find(name);
+
+					if (it == map.end()) return std::type_index(typeid(void));
+
+					return it->second;
 				}
 
 			private:

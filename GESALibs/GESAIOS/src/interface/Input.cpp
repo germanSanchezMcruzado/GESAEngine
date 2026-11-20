@@ -1,5 +1,6 @@
 #include "Input.h"
 #include "InputManager.h"
+#include "interfaces/log.h"
 
 namespace GESA
 {

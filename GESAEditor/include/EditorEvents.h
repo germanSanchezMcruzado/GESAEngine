@@ -2,6 +2,9 @@
 #include <string>
 #include <cstdint>
 
+#include "interfaces/IInput.h"
+#include "interfaces/IWindow.h"
+
 namespace GESA
 {
 	namespace Scene
@@ -74,6 +77,12 @@ namespace GESA
 		struct SettingsOpenedEvent
 		{
 
+		};
+
+		struct SettingsAppliedEvent
+		{
+			Input::InputConfig inputConfig;
+			Windowing::WindowingConfig windowingConfig;
 		};
 	}
 }

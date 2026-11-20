@@ -164,6 +164,18 @@ namespace GESA
 			return s_instance->dumpConfig();
 		}
 
+		
+		void Scenes::setDefaultScene(uint64_t bi)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::setDefaultScene - Scene system not initialized");
+				return;
+			}
+
+			return s_instance->setDefaultScene(bi);
+		}
+
 		// Save
 		void Scenes::saveScene(uint64_t bi)
 		{

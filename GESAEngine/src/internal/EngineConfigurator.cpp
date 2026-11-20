@@ -94,9 +94,9 @@ namespace GESA
 		// Window system
 		if (_engine->_mode == ExecutionMode::Running)
 		{
-			if (engine.contains("Windowing"))
+			if (engine.contains("rendering"))
 			{
-				std::string windowSystemName = engine["Windowing"].value("window_system", "");
+				std::string windowSystemName = engine["rendering"].value("window_system", "");
 				if (windowSystemName.empty())
 				{
 					GESA_ERROR("No window_system specified in config");
@@ -111,9 +111,9 @@ namespace GESA
 				}
 
 				// Store window configs for onInit
-				if (engine["Windowing"].contains("windows"))
+				if (engine["rendering"].contains("windows"))
 				{
-					for (const nlohmann::json& w : engine["Windowing"]["windows"])
+					for (const nlohmann::json& w : engine["rendering"]["windows"])
 					{
 						Windowing::WindowConfig wc;
 						wc.name = w.value("name", "main");

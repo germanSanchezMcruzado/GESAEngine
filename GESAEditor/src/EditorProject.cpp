@@ -29,11 +29,18 @@ namespace GESA
 				save();
 				GESA_LOG("Project saved!");
 			}));
+
+			_settingsAppliedSID = Event::EventBus::subscribe<SettingsAppliedEvent>( std::function<void(const SettingsAppliedEvent&)>([this](const SettingsAppliedEvent& e) {
+				_lastInputConfig = e.inputConfig;
+				_lastWindowingConfig = e.windowingConfig;
+				GESA_LOG("Configuration applied");
+			}));
 		}
 
 		EditorProject::~EditorProject()
 		{
 			Event::EventBus::unsubscribe<ProjectSavedEvent>(_saveSID);
+			Event::EventBus::unsubscribe<SettingsAppliedEvent>(_settingsAppliedSID);
 		}
 
 		bool EditorProject::create(const std::string& folderPath, const std::string& projectName)
@@ -357,10 +364,13 @@ namespace GESA
 
 		nlohmann::json EditorProject::getInputConfig()
 		{
-			//TODO
 			nlohmann::json inputConfig;
 			inputConfig["input_systems"] = nlohmann::json::array();
-			inputConfig["input_systems"].push_back("GLFWInputProvider");
+
+			for (const std::string& provider : _lastInputConfig.inputProviders)
+			{
+				inputConfig["input_systems"].push_back(provider);
+			}
 
 			return inputConfig;
 		}
@@ -419,21 +429,25 @@ namespace GESA
 
 			return loggingConfig;
 		}
-
+	
 		nlohmann::json EditorProject::getWindowingConfig()
 		{
-			//TODO
 			nlohmann::json renderingConfig;
 
-			renderingConfig["window_system"] = "GLFWWindowSystem";
+			renderingConfig["window_system"] = _lastWindowingConfig.windowSystemName;
 
-			nlohmann::json window;
-			window["name"] = "main";
-			window["title"] = _projectName;
-			window["width"] = 1920;
-			window["height"] = 1080;
+			renderingConfig["windows"] = nlohmann::json::array();
 
-			renderingConfig["windows"] = nlohmann::json::array({ window });
+			for (const Windowing::WindowConfig& wc : _lastWindowingConfig.windowsConfigurations)
+			{
+				nlohmann::json window;
+				window["name"] = wc.name;
+				window["title"] = wc.title;
+				window["width"] = wc.width;
+				window["height"] = wc.height;
+
+				renderingConfig["windows"].push_back(window);
+			}
 
 			return renderingConfig;
 		}

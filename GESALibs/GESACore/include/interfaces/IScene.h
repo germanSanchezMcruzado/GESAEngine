@@ -177,6 +177,8 @@ namespace GESA
 
                 virtual ScenesConfig dumpConfig() = 0;
 
+                virtual void setDefaultScene(uint64_t bi) = 0;
+
                 //Save
 				virtual void saveScene(uint64_t bi) = 0;
 				virtual void saveScene(const std::string& name) = 0;

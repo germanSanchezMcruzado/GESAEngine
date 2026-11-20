@@ -26,17 +26,21 @@ namespace GESA
 				void onUpdate() override;
 				void onDestroy() override;
 
-				//IInputSystem
-				void registerProvider(const std::string& name, IInputProvider* provider) override;
-				void unregisterProvider(const std::string& name) override;
-
 				const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
 
 				const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) override;
 
 				IInputProvider* getProvider(const std::string& name) const override;
 
-				void registerAlias(const InputMapState& mapId,std::string& aliasName,std::type_index& type) override;
+				std::vector<std::string> getRegisteredProvidersNames() override;
+
+			protected:
+
+				//IInputSystem
+				void registerProvider(const std::string& name, IInputProvider* provider) override;
+				void unregisterProvider(const std::string& name) override;
+				
+				void registerAlias(const InputMapState& mapId,const std::string& aliasName,const std::type_index& type) override;
 
 			private:
 

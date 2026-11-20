@@ -461,6 +461,19 @@ namespace GESA
 			return config;
 		}
 
+		void SceneManager::setDefaultScene(uint64_t bi)
+		{
+			if (_biToNameMap.find(bi) == _biToNameMap.end() || bi > _globalSceneBuildingIndex)
+			{
+				GESA_WARNING("SceneManager::setDefaultScene - Scene does not exists with bi: " << bi << " or bi is too high");
+				return;
+			}
+
+			_defaultBuildIndex = bi;
+
+			GESA_LOG("SceneManager::setDefaultScene - Default bi changed to " << bi);
+		}
+
 		void SceneManager::setExecutionMode(ExecutionMode mode)
 		{
 			Scene::_mode = mode;

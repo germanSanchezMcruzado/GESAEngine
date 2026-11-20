@@ -42,6 +42,8 @@ namespace GESA
 				//config
 				static ScenesConfig dumpConfig();
 
+				static void setDefaultScene(uint64_t bi);
+
 				//Save
 				static void saveScene(uint64_t bi);
 				static void saveScene(const std::string& name);

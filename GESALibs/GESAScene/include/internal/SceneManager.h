@@ -52,6 +52,8 @@ namespace GESA
                                
                  ScenesConfig SceneManager::dumpConfig() override;
 
+                 void setDefaultScene(uint64_t bi) override;
+
                 //Save
 				void saveScene(uint64_t bi) override;
 				void saveScene(const std::string& name) override;

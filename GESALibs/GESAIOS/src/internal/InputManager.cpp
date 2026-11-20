@@ -140,7 +140,7 @@ namespace GESA
 					mapState.listenerName = entry.listenerName;
 					mapState.cachedState = nullptr;
 
-					_inputMapsStates[entryTypeIt->first][entry.aliasName].push_back(mapState);
+					registerAlias(mapState, entry.aliasName, entryTypeIt->first);
 				}
 			}
 		}
@@ -168,6 +168,11 @@ namespace GESA
 
 		void InputManager::registerProvider(const std::string& name, IInputProvider* provider)
 		{
+			if (_inputProviders.find(name) != _inputProviders.end())
+			{
+				GESA_WARNING("InputManager::registerProvider - Provider already registered");
+			}
+
 			GESA_VERBOSE("Registering input provider: " + name);
 			_inputProviders[name] = provider;
 
@@ -218,11 +223,23 @@ namespace GESA
 			return it->second;
 		}
 
-		void InputManager::registerAlias(const InputMapState& mapId,std::string& aliasName,std::type_index& type)
+		void InputManager::registerAlias(const InputMapState& mapId, const std::string& aliasName, const std::type_index& type)
 		{
 			GESA_VERBOSE("Registering alias: " + aliasName + " (provider: " + mapId.providerName + ", device: " + mapId.deviceName + ", input: " + mapId.inputName + ")");
 
 			_inputMapsStates[type][aliasName].push_back(mapId);
+		}
+
+		
+		std::vector<std::string> InputManager::getRegisteredProvidersNames()
+		{
+			std::vector<std::string> r;
+			for (std::pair<std::string, IInputProvider* > pair : _inputProviders)
+			{
+				r.push_back(pair.first);
+			}
+
+			return r;
 		}
 	}
 }

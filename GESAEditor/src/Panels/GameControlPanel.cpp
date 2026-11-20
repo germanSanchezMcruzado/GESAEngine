@@ -18,6 +18,9 @@ namespace GESA
 
 			_state = GameControlState::Paused;
 			_buildThread = nullptr;
+
+			_buildFinished = false;   
+			_gameThread    = nullptr;   
 		}
 
 		void GameControlPanel::onInit()
