@@ -111,7 +111,6 @@ namespace GESA
 			}
 		}
 
-		// Reads a file into a string. Returns empty string on failure.
 		static std::string readFileToString(const std::string& path)
 		{
 			std::ifstream file(path);
@@ -125,7 +124,6 @@ namespace GESA
 			return ss.str();
 		}
 
-		// Replaces all occurrences of `from` with `to` in `str`.
 		static void replaceAll(std::string& str, const std::string& from, const std::string& to)
 		{
 			if (from.empty())
@@ -177,7 +175,6 @@ namespace GESA
 				float parentWidth = totalWidth * 0.25f;
 				float currentWidth = totalWidth - parentWidth - 4.0f;
 
-				// Left side: parent directory preview
 				ImGui::BeginChild("##ParentPreview", ImVec2(parentWidth, 0), ImGuiChildFlags_Borders);
 				std::string parentName = std::filesystem::path(_currentDir).parent_path().filename().string();
 				ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "< %s", parentName.c_str());
@@ -187,7 +184,6 @@ namespace GESA
 
 				ImGui::SameLine(0.0f, 4.0f);
 
-				// Right side: current directory
 				ImGui::BeginChild("##CurrentDir", ImVec2(currentWidth, 0), ImGuiChildFlags_None);
 				drawEntries();
 				ImGui::EndChild();
@@ -306,7 +302,6 @@ namespace GESA
 				_entries.push_back(files[i]);
 			}
 
-			// Fill parent entries if we are not at the root
 			std::string parentStr = std::filesystem::path(_currentDir).parent_path().string();
 			if (isInsideRoot(parentStr))
 			{
@@ -384,7 +379,6 @@ namespace GESA
 				ImGui::EndDisabled();
 			}
 
-			// Drop on "< Back" button moves the dragged entry to the parent directory
 			if (canGoBack && ImGui::BeginDragDropTarget())
 			{
 				const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("FILE_ENTRY");
@@ -648,7 +642,6 @@ namespace GESA
 
 				unsigned int iconTex = getIconForEntry(entry);
 
-				// Highlight the folder that is our current directory
 				bool isCurrentFolder = (entry.fullPath == _currentDir);
 
 				ImVec2 cellStart = ImGui::GetCursorScreenPos();
@@ -665,13 +658,11 @@ namespace GESA
 					ImGui::SetTooltip("%s", entry.name.c_str());
 				}
 
-				// Double-click on a folder navigates into it
 				if (entry.isDirectory && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
 				{
 					navigateTo(entry.fullPath);
 				}
 
-				// Drag source: can drag entries FROM parent into current dir
 				if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
 				{
 					ImGui::SetDragDropPayload("FILE_ENTRY", entry.fullPath.c_str(), entry.fullPath.size() + 1);
@@ -679,7 +670,6 @@ namespace GESA
 					ImGui::EndDragDropSource();
 				}
 
-				// Drop target: directories accept drops, non-dirs drop to parent dir
 				if (entry.isDirectory && ImGui::BeginDragDropTarget())
 				{
 					const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("FILE_ENTRY");
@@ -714,7 +704,6 @@ namespace GESA
 				ImGui::PopID();
 			}
 
-			// Empty space in parent panel: drop moves to parent directory
 			ImVec2 remaining = ImGui::GetContentRegionAvail();
 			if (remaining.y > 0)
 			{
@@ -1110,7 +1099,6 @@ namespace GESA
 				return;
 			}
 
-			// Read templates and replace $ComponentName with the actual name
 			std::string templateH = readFileToString("resources/templates/TemplateFiles/TemplateComponent.h");
 			std::string templateCpp = readFileToString("resources/templates/TemplateFiles/TemplateComponent.cpp");
 
@@ -1123,7 +1111,6 @@ namespace GESA
 			replaceAll(templateH, "$ComponentName", baseName);
 			replaceAll(templateCpp, "$ComponentName", baseName);
 
-			// Write .h
 			{
 				std::ofstream file(hPath);
 				if (!file)
@@ -1139,7 +1126,6 @@ namespace GESA
 				Event::EventBus::publish(event);
 			}
 
-			// Write .cpp
 			{
 				std::ofstream file(cppPath);
 				if (!file)
@@ -1161,8 +1147,6 @@ namespace GESA
 			std::string baseName = stripSceneExtension(name);
 			std::string relDir = getRelativePath(dir);
 
-			// The scene system creates and saves the .scene file on its own.
-			// We only publish the event with the relative folder path.
 			SceneCreatedEvent event;
 			event.folderPath = relDir;
 			event.sceneName = baseName;
@@ -1191,42 +1175,93 @@ namespace GESA
 				return;
 			}
 
-			std::error_code ec;
-			std::filesystem::rename(_renameSourcePath, newPath, ec);
-			if (ec)
-			{
-				GESA_WARNING("FileExplorerPanel::renameEntry - rename failed: " + ec.message());
-				return;
-			}
-
-			// Scene -> non-scene: unregister (relative path so the handler can match _scenePaths)
-			if (isSceneFile(oldName) && !isSceneFile(finalName))
-			{
-				SceneDeletedEvent event;
-				event.filePath = getRelativePath(_renameSourcePath);
-				Event::EventBus::publish(event);
-			}
-
-			// Scene -> scene: rename + update stored path
+			// === Scene -> Scene: update registry, rename file, save JSON ======
+			//
+			// Three things must change for a scene rename to stick:
+			//   1. Registry name/path maps        (in memory)
+			//   2. File on disk                   (filesystem)
+			//   3. "name" field inside the JSON   (file contents)
+			//
+			// If we skip step 3, reloading the scene from disk restores the old
+			// name because deserialization reads it back from the file.
 			if (isSceneFile(oldName) && isSceneFile(finalName))
 			{
 				std::string oldBase = stripSceneExtension(oldName);
 				std::string newBase = stripSceneExtension(finalName);
 
-				// getSceneId reads _nameToIdMap directly — works for unloaded scenes too.
-				// getScene(name) returns nullptr for unloaded scenes because _scenes
-				// only has entries for scenes that have been opened at least once.
-				uint64_t sceneId = Scene::Scenes::getSceneId(oldBase);
+				uint64_t sceneId = Scene::Scenes::getSceneIdByName(oldBase);
 
-				Scene::Scenes::renameScene(sceneId, newBase);
+				if (sceneId == UINT64_MAX)
+				{
+					GESA_WARNING("FileExplorerPanel::renameEntry - scene not registered: " + oldBase);
+					return;
+				}
 
-				// renameScene updates the name maps but NOT the stored path.
-				// Update the path so it points to the renamed file on disk.
-				std::string newRelPath = getRelativePath(newPath);
-				Scene::Scenes::moveScene(sceneId, newRelPath);
+				// Step 1: registry rename (updates name maps and rebuilds the path)
+				if (!Scene::Scenes::renameSceneById(sceneId, newBase))
+				{
+					GESA_WARNING("FileExplorerPanel::renameEntry - registry rename failed");
+					return;
+				}
+
+				// Step 2: file on disk
+				std::error_code ec;
+				std::filesystem::rename(_renameSourcePath, newPath, ec);
+				if (ec)
+				{
+					GESA_WARNING("FileExplorerPanel::renameEntry - file rename failed: " + ec.message());
+					return;
+				}
+
+				// Step 3: save so the JSON contents get the new name too.
+				// If the scene is not loaded, load it briefly so saveScene has
+				// an instance to serialize (otherwise the file keeps the old name).
+				bool wasLoaded = Scene::Scenes::isSceneLoadedById(sceneId);
+				if (!wasLoaded)
+				{
+					Scene::Scenes::loadAdditiveById(sceneId);
+				}
+
+				Scene::Scene* s = Scene::Scenes::getSceneById(sceneId);
+				if (s != nullptr)
+				{
+					Scene::Scenes::renameSceneById(s->getBuildIndex(), newBase);
+					Scene::Scenes::saveSceneById(sceneId);
+				}
+
+				if (!wasLoaded)
+				{
+					Scene::Scenes::unloadAdditiveById(sceneId);
+				}
+
+				return;
 			}
 
-			// Non-scene -> scene: register with relative path
+			// === Non-scene: just rename the file =============================
+			std::error_code ec;
+			std::filesystem::rename(_renameSourcePath, newPath, ec);
+			if (ec)
+			{
+				GESA_WARNING("FileExplorerPanel::renameEntry - file rename failed: " + ec.message());
+				return;
+			}
+
+			// Scene -> non-scene: the file is no longer a scene, unregister it
+			if (isSceneFile(oldName) && !isSceneFile(finalName))
+			{
+				std::string oldBase = stripSceneExtension(oldName);
+				uint64_t sceneId = Scene::Scenes::getSceneIdByName(oldBase);
+				if (sceneId != UINT64_MAX)
+				{
+					Scene::Scenes::removeSceneById(sceneId);
+
+					SceneDeletedEvent event;
+					event.filePath = getRelativePath(_renameSourcePath);
+					Event::EventBus::publish(event);
+				}
+			}
+
+			// Non-scene -> scene: register a new scene with the new file
 			if (!isSceneFile(oldName) && isSceneFile(finalName))
 			{
 				std::string baseName = stripSceneExtension(finalName);
@@ -1265,8 +1300,7 @@ namespace GESA
 			if (isSceneFile(entry.name))
 			{
 				SceneOpenedEvent event;
-				event.filePath = std::filesystem::relative(entry.fullPath, _project->getProjectPath()).lexically_normal().string();
-				std::replace(event.filePath.begin(), event.filePath.end(), '\\', '/');
+				event.filePath = getRelativePath(entry.fullPath);
 				Event::EventBus::publish(event);
 				return;
 			}
@@ -1276,20 +1310,44 @@ namespace GESA
 
 		void FileExplorerPanel::onDelete(const FileEntry& entry)
 		{
+			// === Scene: refuse to delete the default, otherwise unregister ====
+			if (isSceneFile(entry.name))
+			{
+				std::string relPath = getRelativePath(entry.fullPath);
+				uint64_t sceneId = Scene::Scenes::getSceneIdByPath(relPath);
+
+				if (sceneId != UINT64_MAX)
+				{
+					// Can't delete the default scene; something must remain as default.
+					if (sceneId == Scene::Scenes::getDefaultSceneIndex())
+					{
+						GESA_WARNING("FileExplorerPanel::onDelete - cannot delete default scene: " + relPath);
+						return;
+					}
+
+					if (!Scene::Scenes::removeSceneById(sceneId))
+					{
+						GESA_WARNING("FileExplorerPanel::onDelete - failed to remove scene from registry: " + relPath);
+						return;
+					}
+
+					SceneDeletedEvent event;
+					event.filePath = relPath;
+					Event::EventBus::publish(event);
+				}
+				else
+				{
+					GESA_WARNING("FileExplorerPanel::onDelete - scene not in registry, deleting file anyway: " + relPath);
+				}
+			}
+
+			// === Delete on disk ==============================================
 			std::error_code ec;
 			std::filesystem::remove_all(entry.fullPath, ec);
 			if (ec)
 			{
 				GESA_WARNING("FileExplorerPanel::onDelete - delete failed: " + ec.message());
 				return;
-			}
-
-			if (isSceneFile(entry.name))
-			{
-				// Relative path so the handler can match against _scenePaths
-				SceneDeletedEvent event;
-				event.filePath = getRelativePath(entry.fullPath);
-				Event::EventBus::publish(event);
 			}
 
 			if (isCodeFile(entry.name))
@@ -1321,25 +1379,34 @@ namespace GESA
 				return;
 			}
 
+			// === Scene: update registry path, then move the file =============
+			if (isSceneFile(fileName))
+			{
+				std::string oldRelPath = getRelativePath(sourcePath);
+				std::string newRelPath = getRelativePath(destPath);
+
+				uint64_t sceneId = Scene::Scenes::getSceneIdByPath(oldRelPath);
+
+				if (sceneId == UINT64_MAX)
+				{
+					GESA_WARNING("FileExplorerPanel::onMove - scene not registered at: " + oldRelPath);
+				}
+				else
+				{
+					if (!Scene::Scenes::moveSceneById(sceneId, newRelPath))
+					{
+						GESA_WARNING("FileExplorerPanel::onMove - registry move failed");
+						return;
+					}
+				}
+			}
+
 			std::error_code ec;
 			std::filesystem::rename(sourcePath, destPath, ec);
 			if (ec)
 			{
-				GESA_WARNING("FileExplorerPanel::onMove - move failed: " + ec.message());
+				GESA_WARNING("FileExplorerPanel::onMove - file move failed: " + ec.message());
 				return;
-			}
-
-			// Scene moved: update stored path directly (keeps same buildIndex).
-			// Using delete+create events would destroy the scene and create a new
-			// one with a different buildIndex — that's wrong for a move.
-			if (isSceneFile(fileName))
-			{
-				std::string baseName = stripSceneExtension(fileName);
-
-				// getSceneId reads _nameToIdMap directly — works for unloaded scenes too.
-				uint64_t sceneId = Scene::Scenes::getSceneId(baseName);
-				std::string newRelPath = getRelativePath(destPath);
-				Scene::Scenes::moveScene(sceneId, newRelPath);
 			}
 
 			if (isCodeFile(fileName))
@@ -1429,7 +1496,6 @@ namespace GESA
 			std::string rel = std::filesystem::relative(absolutePath, _project->getProjectPath()).string();
 			std::replace(rel.begin(), rel.end(), '\\', '/');
 
-			// Root of project -> empty string (not ".")
 			if (rel == ".")
 			{
 				return "";

@@ -23,6 +23,7 @@ namespace GESA
         class Scene;
         class SceneManager;
         class Scenes;
+        class SceneRegistry;
 
         struct SceneEntry
         {
@@ -112,6 +113,7 @@ namespace GESA
         class IScene : public ISystem, public virtual IActivable
         {
             friend class SceneManager;
+            friend class SceneRegistry;
 
             public:
 
@@ -141,25 +143,40 @@ namespace GESA
         class ISceneSystem : public ISystem
         {
             friend class GESA::Engine;
-            friend class GESA::EngineConfigurator;  				
+            friend class GESA::EngineConfigurator;
             friend class Scenes;
 
             public:
 
-                virtual uint64_t getSceneId(const std::string& name) = 0;
-                virtual const std::string& getSceneName(uint64_t bi) = 0;
+                //Scene queries 
+                virtual uint64_t getSceneIdByName(const std::string& name) = 0;
+                virtual uint64_t getSceneIdByPath(const std::string& path) = 0;
+                virtual const std::string& getSceneNameById(uint64_t bi) = 0;
+                virtual const std::string& getSceneNameByPath(const std::string& path) = 0;
+                virtual const std::string& getScenePathById(uint64_t bi) = 0;
+                virtual const std::string& getScenePathByName(const std::string& name) = 0;
 
+                virtual IScene* getSceneById(uint64_t bi) = 0;
+                virtual IScene* getSceneByName(const std::string& name) = 0;
+                virtual IScene* getSceneByPath(const std::string& path) = 0;
+
+                virtual bool isSceneLoaded(uint64_t bi) = 0;
+
+                //Scene lifecycle  
                 virtual void loadAdditive(uint64_t bi) = 0;
-                virtual void loadAdditive(const std::string& name) = 0;
-
                 virtual void unloadAdditive(uint64_t bi) = 0;
-                virtual void unloadAdditive(const std::string& name) = 0;
-
                 virtual void load(uint64_t bi) = 0;
-                virtual void load(const std::string& name) = 0;
-
                 virtual void unload() = 0;
 
+                //Scene modifying 
+                virtual bool renameScene(uint64_t bi, const std::string& newName) = 0;
+                virtual bool moveScene(uint64_t bi, const std::string& newPath) = 0;
+                virtual bool removeScene(uint64_t bi) = 0;
+
+                //Save  
+                virtual void saveScene(uint64_t bi) = 0;
+
+                //GameObjects & Components
                 virtual IGameObject* instantiate(const std::string& name, uint64_t scene) = 0;
                 virtual void remove(IGameObject* go) = 0;
 
@@ -170,26 +187,10 @@ namespace GESA
                 virtual IGameObject* getGameObject(const uint64_t goId, uint64_t scene) = 0;
                 virtual std::vector<IGameObject*> getGameObjectsOfType(const std::type_index& type, uint64_t scene) = 0;
                 virtual std::vector<IGameObject*> getAllGameObjects(uint64_t scene) = 0;
-                virtual std::vector<IGameObject*> getAllGameObjects(const std::string& name) = 0;
 
-                virtual IScene* getScene(uint64_t bi) = 0;
-                virtual IScene* getScene(const std::string& name) = 0;
-
+                //Config
                 virtual ScenesConfig dumpConfig() = 0;
-
                 virtual void setDefaultScene(uint64_t bi) = 0;
-
-                //Save
-				virtual void saveScene(uint64_t bi) = 0;
-				virtual void saveScene(const std::string& name) = 0;
-
-				//removing
-				virtual bool removeScene(uint64_t bi) = 0;
-				virtual bool removeScene(const std::string& name) = 0;
-
-				//renaming
-				virtual void renameScene(uint64_t bi, const std::string& newName) = 0;
-				virtual void moveScene(uint64_t b1, const std::string& newPath) = 0;
 
             protected:
 
@@ -198,6 +199,7 @@ namespace GESA
                 //configuration
                 virtual bool configure(ScenesConfig& config) = 0;
 
+                //Scene creation 
                 virtual IScene* createScene(const std::string& name, const std::string& dir, uint64_t bi) = 0;
                 virtual IScene* createScene(const std::string& name, const std::string& dir) = 0;
         };

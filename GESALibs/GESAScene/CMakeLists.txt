@@ -15,7 +15,8 @@ add_library( GESAScene
 	src/interface/Scene.cpp
 	src/internal/SceneManager.cpp
 	src/internal/SceneSerializer.cpp
-)
+	src/internal/SceneRegistry.cpp
+ )
 
 add_library( GESAScene_EngineAccess INTERFACE)
 

@@ -24,39 +24,51 @@ namespace GESA
 			public:
 
 				//Scene queries
-				static uint64_t getSceneId(const std::string& name);
-				static const std::string& getSceneName(uint64_t bi);
-				static Scene* getScene(uint64_t bi);
-				static Scene* getScene(const std::string& name);
+				static uint64_t getSceneIdByName(const std::string& name);
+				static uint64_t getSceneIdByPath(const std::string& path);
+				static const std::string& getSceneNameById(uint64_t bi);
+				static const std::string& getSceneNameByPath(const std::string& path);
+				static const std::string& getScenePathById(uint64_t bi);
+				static const std::string& getScenePathByName(const std::string& name);
+
+				static Scene* getSceneById(uint64_t bi);
+				static Scene* getSceneByName(const std::string& name);
+				static Scene* getSceneByPath(const std::string& path);
+
+				static bool isSceneLoadedById(uint64_t bi);
 				static uint64_t getDefaultSceneIndex();
 
 				//Scene loading
-				static void load(uint64_t bi);
-				static void load(const std::string& name);
-				static void loadAdditive(uint64_t bi);
-				static void loadAdditive(const std::string& name);
-				static void unloadAdditive(uint64_t bi);
-				static void unloadAdditive(const std::string& name);
+				static void loadById(uint64_t bi);
+				static void loadByName(const std::string& name);
+				static void loadByPath(const std::string& path);
+				static void loadAdditiveById(uint64_t bi);
+				static void loadAdditiveByName(const std::string& name);
+				static void loadAdditiveByPath(const std::string& path);
+				static void unloadAdditiveById(uint64_t bi);
+				static void unloadAdditiveByName(const std::string& name);
+				static void unloadAdditiveByPath(const std::string& path);
 				static void unload();
 
 				//config
 				static ScenesConfig dumpConfig();
-
 				static void setDefaultScene(uint64_t bi);
 
 				//Save
-				static void saveScene(uint64_t bi);
-				static void saveScene(const std::string& name);
+				static void saveSceneById(uint64_t bi);
+				static void saveSceneByName(const std::string& name);
+				static void saveSceneByPath(const std::string& path);
 
-                static Scene* createScene(const std::string& name, const std::string& dir);
+				static Scene* createScene(const std::string& name, const std::string& dir);
 
 				//removing
-				static bool removeScene(uint64_t bi);
-				static bool removeScene(const std::string& name);
+				static bool removeSceneById(uint64_t bi);
+				static bool removeSceneByName(const std::string& name);
+				static bool removeSceneByPath(const std::string& path);
 
-				//renaming
-				static void renameScene(uint64_t bi, const std::string& newName);
-				static void moveScene(uint64_t b1, const std::string& newPath);
+				//renaming / moving
+				static bool renameSceneById(uint64_t bi, const std::string& newName);
+				static bool moveSceneById(uint64_t bi, const std::string& newPath);
 
 				//GameObjects
 				static GameObject* instantiate(const std::string& name, uint64_t scene);
@@ -73,17 +85,19 @@ namespace GESA
 				static void removeComponent(GameObject* go);
 
 				//Searches
-				static GameObject* getGameObjectOfType(const std::type_index& type, uint64_t scene);
-				static GameObject* getGameObject(const uint64_t goId, uint64_t scene);
-				static std::vector<GameObject*> getGameObjectsOfType(const std::type_index& type, uint64_t scene);
-				static std::vector<GameObject*> getAllGameObjects(uint64_t scene);
-				static std::vector<GameObject*> getAllGameObjects(const std::string& name);
+				static GameObject* getGameObjectOfTypeBySceneId(const std::type_index& type, uint64_t scene);
+				static GameObject* getGameObjectBySceneId(const uint64_t goId, uint64_t scene);
+				static std::vector<GameObject*> getGameObjectsOfTypeBySceneId(const std::type_index& type, uint64_t scene);
+				
+				static std::vector<GameObject*> getAllGameObjectsBySceneId(uint64_t scene);
+				static std::vector<GameObject*> getAllGameObjectsBySceneName(const std::string& name);
+				static std::vector<GameObject*> getAllGameObjectsByScenePath(const std::string& path);
 
 				template<typename T>
-				static GameObject* getGameObjectOfType(uint64_t scene);
+				static GameObject* getGameObjectOfTypeBySceneId(uint64_t scene);
 
 				template<typename T>
-				static std::vector<GameObject*> getGameObjectsOfType(uint64_t scene);
+				static std::vector<GameObject*> getGameObjectsOfTypeBySceneId(uint64_t scene);
 
 			private:
 				static void setInstance(ISceneSystem* system);
@@ -104,15 +118,15 @@ namespace GESA
 		}
 
 		template<typename T>
-		GameObject* Scenes::getGameObjectOfType(uint64_t scene)
+		GameObject* Scenes::getGameObjectOfTypeBySceneId(uint64_t scene)
 		{
-			return getGameObjectOfType(std::type_index(typeid(T)), scene);
+			return getGameObjectOfTypeBySceneId(std::type_index(typeid(T)), scene);
 		}
 
 		template<typename T>
-		std::vector<GameObject*> Scenes::getGameObjectsOfType(uint64_t scene)
+		std::vector<GameObject*> Scenes::getGameObjectsOfTypeBySceneId(uint64_t scene)
 		{
-			return getGameObjectsOfType(std::type_index(typeid(T)), scene);
+			return getGameObjectsOfTypeBySceneId(std::type_index(typeid(T)), scene);
 		}
 	}
 }

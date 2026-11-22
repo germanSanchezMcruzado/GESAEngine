@@ -43,7 +43,7 @@ namespace GESA
 					if (nS != nullptr)
 					{
 						GESA_LOG("Scene created");
-						loadScene(event.sceneName);
+						loadScene(nS->getBuildIndex());
 					}
 					else
 					{
@@ -53,19 +53,16 @@ namespace GESA
 			);
 
 			_sceneDeletedSuscription = Event::EventBus::subscribe<SceneDeletedEvent>([this](const SceneDeletedEvent& event)
+			{
+				// Check if the deleted scene was the one we had loaded.
+				if (Scene::Scenes::getSceneIdByPath(event.filePath) == UINT64_MAX)
 				{
-					//we get the bi
-					uint64_t bi = Scene::Scenes::getSceneId(event.filePath);
-
-					//we call the delete operator
-					Scene::Scenes::removeScene(event.filePath);
-
-					if (_actualScene != nullptr)
-					{
-						if(_actualScene->getPa)
-					}
+					// The scene for that path is gone from the registry; if we were
+					// pointing to it, drop the pointer and load the default.
+					_actualScene = nullptr;
+					loadScene(Scene::Scenes::getDefaultSceneIndex());
 				}
-			);
+			});
 		}
 
 		void SceneHierarchyPanel::onDraw()
@@ -174,9 +171,9 @@ namespace GESA
 
 		void SceneHierarchyPanel::loadScene(uint64_t bi)
 		{
-			Scene::Scenes::load(bi);
+			Scene::Scenes::loadById(bi);
 
-			Scene::Scene* s = Scene::Scenes::getScene(bi);
+			Scene::Scene* s = Scene::Scenes::getSceneById(bi);
 
 			if (s == nullptr) return;
 
@@ -190,9 +187,9 @@ namespace GESA
 
 		void SceneHierarchyPanel::loadScene(std::string path)
 		{
-			Scene::Scenes::load(path);
+			Scene::Scenes::loadByPath(path);
 
-			Scene::Scene* s = Scene::Scenes::getScene(path);
+			Scene::Scene* s = Scene::Scenes::getSceneByPath(path);
 
 			if (s == nullptr) return;
 
@@ -208,7 +205,7 @@ namespace GESA
 		{
 			_rootObjects.clear();
 
-			std::vector<Scene::GameObject*> gOs = Scene::Scenes::getAllGameObjects(_actualScene->getName());
+			std::vector<Scene::GameObject*> gOs = Scene::Scenes::getAllGameObjectsBySceneName(_actualScene->getName());
 
 			for (Scene::GameObject* g : gOs)
 			{
@@ -469,7 +466,7 @@ namespace GESA
 		{
 			if (_actualScene == nullptr) return;
 
-			Scene::Scenes::saveScene(_actualScene->getBuildIndex());
+			Scene::Scenes::saveSceneById(_actualScene->getBuildIndex());
 		}
 
 		void SceneHierarchyPanel::selectGo(Scene::GameObject* go)

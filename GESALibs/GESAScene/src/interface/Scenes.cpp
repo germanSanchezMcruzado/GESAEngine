@@ -18,57 +18,129 @@ namespace GESA
 		}
 
 		// Scene queries
-		uint64_t Scenes::getSceneId(const std::string& name)
+		uint64_t Scenes::getSceneIdByName(const std::string& name)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getSceneId - Scene system not initialized");
-				return 0;
+				GESA_ERROR("Scenes::getSceneIdByName - Scene system not initialized");
+				return UINT64_MAX;
 			}
 
-			return s_instance->getSceneId(name);
+			return s_instance->getSceneIdByName(name);
 		}
 
-		const std::string& Scenes::getSceneName(uint64_t bi)
+		uint64_t Scenes::getSceneIdByPath(const std::string& path)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getSceneIdByPath - Scene system not initialized");
+				return UINT64_MAX;
+			}
+
+			return s_instance->getSceneIdByPath(path);
+		}
+
+		const std::string& Scenes::getSceneNameById(uint64_t bi)
 		{
 			static const std::string empty = "";
 
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getSceneName - Scene system not initialized");
+				GESA_ERROR("Scenes::getSceneNameById - Scene system not initialized");
 				return empty;
 			}
 
-			return s_instance->getSceneName(bi);
+			return s_instance->getSceneNameById(bi);
 		}
 
-		Scene* Scenes::getScene(uint64_t bi)
+		const std::string& Scenes::getSceneNameByPath(const std::string& path)
+		{
+			static const std::string empty = "";
+
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getSceneNameByPath - Scene system not initialized");
+				return empty;
+			}
+
+			return s_instance->getSceneNameByPath(path);
+		}
+
+		const std::string& Scenes::getScenePathById(uint64_t bi)
+		{
+			static const std::string empty = "";
+
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getScenePathById - Scene system not initialized");
+				return empty;
+			}
+
+			return s_instance->getScenePathById(bi);
+		}
+
+		const std::string& Scenes::getScenePathByName(const std::string& name)
+		{
+			static const std::string empty = "";
+
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getScenePathByName - Scene system not initialized");
+				return empty;
+			}
+
+			return s_instance->getScenePathByName(name);
+		}
+
+		Scene* Scenes::getSceneById(uint64_t bi)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getScene - Scene system not initialized");
+				GESA_ERROR("Scenes::getSceneById - Scene system not initialized");
 				return nullptr;
 			}
 
-			return (Scene*)s_instance->getScene(bi);
+			return static_cast<Scene*>(s_instance->getSceneById(bi));
 		}
 
-		Scene* Scenes::getScene(const std::string& name)
+		Scene* Scenes::getSceneByName(const std::string& name)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getScene - Scene system not initialized");
+				GESA_ERROR("Scenes::getSceneByName - Scene system not initialized");
 				return nullptr;
 			}
 
-			return (Scene*)s_instance->getScene(name);
+			return static_cast<Scene*>(s_instance->getSceneByName(name));
+		}
+
+		Scene* Scenes::getSceneByPath(const std::string& path)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getSceneByPath - Scene system not initialized");
+				return nullptr;
+			}
+
+			return static_cast<Scene*>(s_instance->getSceneByPath(path));
+		}
+
+		bool Scenes::isSceneLoadedById(uint64_t bi)
+		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::isSceneLoadedById - Scene system not initialized");
+				return false;
+			}
+
+			return s_instance->isSceneLoaded(bi);
 		}
 
 		uint64_t Scenes::getDefaultSceneIndex()
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getDefaultScene - Scene system not initialized");
+				GESA_ERROR("Scenes::getDefaultSceneIndex - Scene system not initialized");
 				return UINT64_MAX;
 			}
 
@@ -76,70 +148,115 @@ namespace GESA
 		}
 
 		// Scene loading
-		void Scenes::load(uint64_t bi)
+		void Scenes::loadById(uint64_t bi)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::load - Scene system not initialized");
+				GESA_ERROR("Scenes::loadById - Scene system not initialized");
 				return;
 			}
 
 			s_instance->load(bi);
 		}
 
-		void Scenes::load(const std::string& name)
+		void Scenes::loadByName(const std::string& name)
 		{
-			if (!s_instance)
+			uint64_t bi = getSceneIdByName(name);
+
+			if (bi == UINT64_MAX)
 			{
-				GESA_ERROR("Scenes::load - Scene system not initialized");
+				GESA_WARNING("Scenes::loadByName - Scene not found: " << name);
 				return;
 			}
 
-			s_instance->load(name);
+			loadById(bi);
 		}
 
-		void Scenes::loadAdditive(uint64_t bi)
+		void Scenes::loadByPath(const std::string& path)
+		{
+			uint64_t bi = getSceneIdByPath(path);
+
+			if (bi == UINT64_MAX)
+			{
+				GESA_WARNING("Scenes::loadByPath - Scene not found with path: " << path);
+				return;
+			}
+
+			loadById(bi);
+		}
+
+		void Scenes::loadAdditiveById(uint64_t bi)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::loadAdditive - Scene system not initialized");
+				GESA_ERROR("Scenes::loadAdditiveById - Scene system not initialized");
 				return;
 			}
 
 			s_instance->loadAdditive(bi);
 		}
 
-		void Scenes::loadAdditive(const std::string& name)
+		void Scenes::loadAdditiveByName(const std::string& name)
 		{
-			if (!s_instance)
+			uint64_t bi = getSceneIdByName(name);
+
+			if (bi == UINT64_MAX)
 			{
-				GESA_ERROR("Scenes::loadAdditive - Scene system not initialized");
+				GESA_WARNING("Scenes::loadAdditiveByName - Scene not found: " << name);
 				return;
 			}
 
-			s_instance->loadAdditive(name);
+			loadAdditiveById(bi);
 		}
 
-		void Scenes::unloadAdditive(uint64_t bi)
+		void Scenes::loadAdditiveByPath(const std::string& path)
+		{
+			uint64_t bi = getSceneIdByPath(path);
+
+			if (bi == UINT64_MAX)
+			{
+				GESA_WARNING("Scenes::loadAdditiveByPath - Scene not found with path: " << path);
+				return;
+			}
+
+			loadAdditiveById(bi);
+		}
+
+		void Scenes::unloadAdditiveById(uint64_t bi)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::unloadAdditive - Scene system not initialized");
+				GESA_ERROR("Scenes::unloadAdditiveById - Scene system not initialized");
 				return;
 			}
 
 			s_instance->unloadAdditive(bi);
 		}
 
-		void Scenes::unloadAdditive(const std::string& name)
+		void Scenes::unloadAdditiveByName(const std::string& name)
 		{
-			if (!s_instance)
+			uint64_t bi = getSceneIdByName(name);
+
+			if (bi == UINT64_MAX)
 			{
-				GESA_ERROR("Scenes::unloadAdditive - Scene system not initialized");
+				GESA_WARNING("Scenes::unloadAdditiveByName - Scene not found: " << name);
 				return;
 			}
 
-			s_instance->unloadAdditive(name);
+			unloadAdditiveById(bi);
+		}
+
+		void Scenes::unloadAdditiveByPath(const std::string& path)
+		{
+			uint64_t bi = getSceneIdByPath(path);
+
+			if (bi == UINT64_MAX)
+			{
+				GESA_WARNING("Scenes::unloadAdditiveByPath - Scene not found with path: " << path);
+				return;
+			}
+
+			unloadAdditiveById(bi);
 		}
 
 		void Scenes::unload()
@@ -157,46 +274,60 @@ namespace GESA
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::unload - Scene system not initialized");
+				GESA_ERROR("Scenes::dumpConfig - Scene system not initialized");
 				return {};
 			}
 
 			return s_instance->dumpConfig();
 		}
 
-		
 		void Scenes::setDefaultScene(uint64_t bi)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::setDefaultScene - Scene system not initialized");
+				GESA_ERROR("Scenes::setDefaultSceneById - Scene system not initialized");
 				return;
 			}
 
-			return s_instance->setDefaultScene(bi);
+			s_instance->setDefaultScene(bi);
 		}
 
 		// Save
-		void Scenes::saveScene(uint64_t bi)
+		void Scenes::saveSceneById(uint64_t bi)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::saveScene - Scene system not initialized");
+				GESA_ERROR("Scenes::saveSceneById - Scene system not initialized");
 				return;
 			}
 
 			s_instance->saveScene(bi);
 		}
 
-		void Scenes::saveScene(const std::string& name)
+		void Scenes::saveSceneByName(const std::string& name)
 		{
-			if (!s_instance)
+			uint64_t bi = getSceneIdByName(name);
+
+			if (bi == UINT64_MAX)
 			{
-				GESA_ERROR("Scenes::saveScene - Scene system not initialized");
+				GESA_WARNING("Scenes::saveSceneByName - Scene not found: " << name);
 				return;
 			}
 
-			s_instance->saveScene(name);
+			saveSceneById(bi);
+		}
+
+		void Scenes::saveSceneByPath(const std::string& path)
+		{
+			uint64_t bi = getSceneIdByPath(path);
+
+			if (bi == UINT64_MAX)
+			{
+				GESA_WARNING("Scenes::saveSceneByPath - Scene not found with path: " << path);
+				return;
+			}
+
+			saveSceneById(bi);
 		}
 
 		Scene* Scenes::createScene(const std::string& name, const std::string& dir)
@@ -210,44 +341,63 @@ namespace GESA
 			return static_cast<Scene*>(s_instance->createScene(name, dir));
 		}
 
-		bool Scenes::removeScene(uint64_t bi)
+		bool Scenes::removeSceneById(uint64_t bi)
 		{
 			if (!s_instance)
 			{
-				GESA_WARNING("Scenes::removeScene - SceneManager not initialized");
+				GESA_WARNING("Scenes::removeSceneById - Scene system not initialized");
 				return false;
 			}
+
 			return s_instance->removeScene(bi);
 		}
 
-		bool Scenes::removeScene(const std::string& name)
+		bool Scenes::removeSceneByName(const std::string& name)
 		{
-			if (!s_instance)
+			uint64_t bi = getSceneIdByName(name);
+
+			if (bi == UINT64_MAX)
 			{
-				GESA_WARNING("Scenes::removeScene - SceneManager not initialized");
+				GESA_WARNING("Scenes::removeSceneByName - Scene not found: " << name);
 				return false;
 			}
-			return s_instance->removeScene(name);
+
+			return removeSceneById(bi);
 		}
 
-		void Scenes::renameScene(uint64_t bi, const std::string& newName)
+		bool Scenes::removeSceneByPath(const std::string& path)
+		{
+			uint64_t bi = getSceneIdByPath(path);
+
+			if (bi == UINT64_MAX)
+			{
+				GESA_WARNING("Scenes::removeSceneByPath - Scene not found with path: " << path);
+				return false;
+			}
+
+			return removeSceneById(bi);
+		}
+
+		bool Scenes::renameSceneById(uint64_t bi, const std::string& newName)
 		{
 			if (!s_instance)
 			{
-				GESA_WARNING("Scenes::renameScene - SceneManager not initialized");
-				return;
+				GESA_WARNING("Scenes::renameSceneById - Scene system not initialized");
+				return false;
 			}
-			s_instance->renameScene(bi, newName);
+
+			return s_instance->renameScene(bi, newName);
 		}
 
-		void Scenes::moveScene(uint64_t bi, const std::string& newPath)
+		bool Scenes::moveSceneById(uint64_t bi, const std::string& newPath)
 		{
 			if (!s_instance)
 			{
-				GESA_WARNING("Scenes::moveScene - SceneManager not initialized");
-				return;
+				GESA_WARNING("Scenes::moveSceneById - Scene system not initialized");
+				return false;
 			}
-			s_instance->moveScene(bi, newPath);
+
+			return s_instance->moveScene(bi, newPath);
 		}
 
 		// GameObjects
@@ -297,34 +447,33 @@ namespace GESA
 		}
 
 		// Searches
-		GameObject* Scenes::getGameObjectOfType(const std::type_index& type, uint64_t scene)
+		GameObject* Scenes::getGameObjectOfTypeBySceneId(const std::type_index& type, uint64_t scene)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getGameObjectOfType - Scene system not initialized");
+				GESA_ERROR("Scenes::getGameObjectOfTypeById - Scene system not initialized");
 				return nullptr;
 			}
 
 			return static_cast<GameObject*>(s_instance->getGameObjectOfType(type, scene));
 		}
 
-		GameObject* Scenes::getGameObject(const uint64_t goId, uint64_t scene)
+		GameObject* Scenes::getGameObjectBySceneId(const uint64_t goId, uint64_t scene)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getGameObject - Scene system not initialized");
+				GESA_ERROR("Scenes::getGameObjectById - Scene system not initialized");
 				return nullptr;
 			}
 
-			GameObject* g = static_cast<GameObject*>(s_instance->getGameObject(goId, scene));
-			return g;
+			return static_cast<GameObject*>(s_instance->getGameObject(goId, scene));
 		}
 
-		std::vector<GameObject*> Scenes::getGameObjectsOfType(const std::type_index& type, uint64_t scene)
+		std::vector<GameObject*> Scenes::getGameObjectsOfTypeBySceneId(const std::type_index& type, uint64_t scene)
 		{
 			if (!s_instance)
 			{
-				GESA_ERROR("Scenes::getGameObjectsOfType - Scene system not initialized");
+				GESA_ERROR("Scenes::getGameObjectsOfTypeById - Scene system not initialized");
 				return {};
 			}
 
@@ -339,9 +488,15 @@ namespace GESA
 
 			return result;
 		}
-	
-		std::vector<GameObject*> Scenes::getAllGameObjects(uint64_t scene)
+
+		std::vector<GameObject*> Scenes::getAllGameObjectsBySceneId(uint64_t scene)
 		{
+			if (!s_instance)
+			{
+				GESA_ERROR("Scenes::getAllGameObjectsById - Scene system not initialized");
+				return {};
+			}
+
 			std::vector<IGameObject*> iObjects = s_instance->getAllGameObjects(scene);
 			std::vector<GameObject*> result;
 			result.reserve(iObjects.size());
@@ -350,21 +505,34 @@ namespace GESA
 			{
 				result.push_back(static_cast<GameObject*>(obj));
 			}
+
 			return result;
 		}
 
-		std::vector<GameObject*> Scenes::getAllGameObjects(const std::string& name)
+		std::vector<GameObject*> Scenes::getAllGameObjectsBySceneName(const std::string& name)
 		{
-			std::vector<IGameObject*> iObjects = s_instance->getAllGameObjects(name);
-			std::vector<GameObject*> result;
-			result.reserve(iObjects.size());
+			uint64_t bi = getSceneIdByName(name);
 
-			for (IGameObject* obj : iObjects)
+			if (bi == UINT64_MAX)
 			{
-				result.push_back(static_cast<GameObject*>(obj));
+				GESA_WARNING("Scenes::getAllGameObjectsByName - Scene not found: " << name);
+				return {};
 			}
-			return result;
+
+			return getAllGameObjectsBySceneId(bi);
 		}
 
+		std::vector<GameObject*> Scenes::getAllGameObjectsByScenePath(const std::string& path)
+		{
+			uint64_t bi = getSceneIdByPath(path);
+
+			if (bi == UINT64_MAX)
+			{
+				GESA_WARNING("Scenes::getAllGameObjectsByPath - Scene not found with path: " << path);
+				return {};
+			}
+
+			return getAllGameObjectsBySceneId(bi);
+		}
 	}
 }

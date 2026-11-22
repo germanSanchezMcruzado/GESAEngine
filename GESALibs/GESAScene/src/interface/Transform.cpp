@@ -17,7 +17,7 @@ namespace GESA
 
 			if (_parentId != UINT64_MAX)
 			{
-				GameObject* g = Scenes::getGameObject(_parentId, getGameObject()->getSceneId());
+				GameObject* g = Scenes::getGameObjectBySceneId(_parentId, getGameObject()->getSceneId());
 				if (g != nullptr)
 				{
 					Transform* pT = g->getComponent<Transform>();
