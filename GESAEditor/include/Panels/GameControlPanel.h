@@ -46,6 +46,8 @@ namespace GESA
 
 				bool isGameProcessRunning();
 
+				int executeAndLogCommand(const std::string& command);
+
 				unsigned int _stopButton;
 				unsigned int _playButton;
 				unsigned int _buildButton;

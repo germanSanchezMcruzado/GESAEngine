@@ -59,17 +59,34 @@ namespace GESA
 		}
 
 		// Getters
+		//gets by name or path
 		uint64_t SceneManager::getSceneId(const std::string& name)
 		{
-			std::unordered_map<std::string, uint64_t>::iterator it = _nameToIdMap.find(name);
+
+			std::string finalName = name;
+			for (std::pair<std::string, std::string> pair : _scenePaths)
+			{
+				if (pair.second == name)
+				{
+					//we found the path (it was a path)
+					finalName = pair.first;
+					break;
+				}
+			}
+
+			std::unordered_map<std::string, uint64_t>::iterator it = _nameToIdMap.find(finalName);
 
 			if (it == _nameToIdMap.end())
 			{
-				GESA_LOG("SceneManager::getSceneId - Scene not found: " << name);
-				return 0;
+				GESA_LOG("SceneManager::getSceneId - Scene not found: " << finalName);
+				return UINT64_MAX;
+			}
+			else
+			{
+				return it->second;
 			}
 
-			return it->second;
+			return UINT64_MAX;
 		}
 
 		const std::string& SceneManager::getSceneName(uint64_t bi)
@@ -416,7 +433,7 @@ namespace GESA
 					continue;
 				}
 
-				if (entry.buildIndex >= 0)
+				if (entry.buildIndex >= UINT64_MAX)
 				{
 					registerScene(entry.name, entry.path, entry.buildIndex);
 					if (entry.buildIndex > maxBi) maxBi = entry.buildIndex;
@@ -502,7 +519,7 @@ namespace GESA
 			_scenes[scene->getBuildIndex()] = scene;
 			_nameToIdMap[name] = scene->getBuildIndex();
 			_biToNameMap[scene->getBuildIndex()] = name;
-			_scenePaths[name] = dir + name + ".scene";
+			_scenePaths[name] = dir.empty() ? (name + ".scene") : (dir + "/" + name + ".scene");
 			_loadedScenes[name] = true;
 
 			scene->onInit();
@@ -542,7 +559,7 @@ namespace GESA
 
 			_scenes[scene->getBuildIndex()] = scene;
 			_nameToIdMap[name] = scene->getBuildIndex();
-			_scenePaths[name] = dir + name + ".scene";
+			_scenePaths[name] = dir.empty() ? (name + ".scene") : (dir + "/" + name + ".scene");
 			_biToNameMap[bi] = name;
 			_loadedScenes[name] = true;
 
@@ -555,9 +572,9 @@ namespace GESA
 
 		bool SceneManager::removeScene(const std::string& name)
 		{
-			IScene* s = getScene(name);
+			std::unordered_map<std::string, uint64_t>::iterator it = _nameToIdMap.find(name);
 
-			if (s == nullptr)
+			if (it == _nameToIdMap.end())
 			{
 				GESA_WARNING("SceneManager::removeScene - Scene not found: " << name);
 				return false;
@@ -569,16 +586,15 @@ namespace GESA
 				return false;
 			}
 
-			uint64_t bi = s->getBuildIndex();
+			uint64_t bi = it->second;
 
-			//Remove from active scenes if it was active
-			_activeScenes.erase(std::remove(_activeScenes.begin(), _activeScenes.end(), s), _activeScenes.end());
+			// If loaded, destroy the scene
+			std::unordered_map<uint64_t, IScene*>::iterator sceneIt = _scenes.find(bi);
+			if (sceneIt != _scenes.end() && sceneIt->second != nullptr)
+			{
+				unloadScene(sceneIt->second);
+			}
 
-			s->onDestroy();
-
-			delete s;
-
-			_scenes.erase(bi);
 			_nameToIdMap.erase(name);
 			_biToNameMap.erase(bi);
 			_loadedScenes.erase(name);
@@ -641,7 +657,13 @@ namespace GESA
 			//we point the new name
 			_biToNameMap[bi] = newName;
 
-			_scenePaths[newName] = path;
+			//we change the path
+			size_t slash = path.find_last_of('/');
+			std::string dir = (slash == std::string::npos) ? "" : path.substr(0, slash);
+
+			std::string newPath = dir.empty() ? (newName + ".scene") : (dir + "/" + newName + ".scene");
+
+			_scenePaths[newName] = newPath;
 
 			_nameToIdMap[newName] = bi;
 		}

@@ -10,6 +10,7 @@
 #include "Panels/SceneHierarchyPanel.h"
 #include "Panels/GameControlPanel.h"
 #include "Panels/SettingsPanel.h"
+#include "Panels/LogPanel.h"
 #include "EditorProject.h"
 #include "EditorEvents.h"
 #include "interfaces/EventBus.h"
@@ -255,6 +256,11 @@ namespace GESA
 			fileExplorer->setProject(_project);
 			addPanel(fileExplorer);
 			fileExplorer->onInit();
+
+			LogPanel* logPanel = new LogPanel();
+			logPanel->setProject(_project);
+			addPanel(logPanel);
+			logPanel->onInit();
 
 			SettingsPanel* settingsPanel = new SettingsPanel();
 			settingsPanel->setProject(_project);

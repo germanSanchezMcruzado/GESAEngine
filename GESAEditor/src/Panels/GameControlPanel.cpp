@@ -2,6 +2,14 @@
 #include<imgui.h>
 #include<filesystem>
 
+#ifdef _WIN32
+    #define POPEN  _popen
+    #define PCLOSE _pclose
+#else
+    #define POPEN  popen
+    #define PCLOSE pclose
+#endif
+
 #include "Panels/GameControlPanel.h"
 #include "EditorProject.h"
 #include "interfaces/Log.h"
@@ -140,15 +148,15 @@ namespace GESA
 
 					if (!std::filesystem::exists(vcpkgExe))
 					{
-						std::system(bootstrap.c_str());
+						executeAndLogCommand(bootstrap.c_str());
 					}
 
 					std::string clean = "cmake -E rm -rf \"" + bDir + "\"";
-					std::system(clean.c_str());
+					executeAndLogCommand(clean.c_str());
 
-					std::string cmd = "cmake -S \"" + _project->getProjectPath() + "\" -B \"" + bDir + "\""" -DCMAKE_TOOLCHAIN_FILE=\"" + vcpkgDir + "/scripts/buildsystems/vcpkg.cmake\"" " && cmake --build \"" + bDir + "\" 2>&1";
+					std::string cmd = "cmake -S \"" + _project->getProjectPath() + "\" -B \"" + bDir + "\""" -DCMAKE_TOOLCHAIN_FILE=\"" + vcpkgDir + "/scripts/buildsystems/vcpkg.cmake\"" " && cmake --build \"" + bDir + "\"";
 
-					if ((std::system(cmd.c_str()) != 0))
+					if (executeAndLogCommand(cmd.c_str()) != 0)
 					{		
 						_state = GameControlState::Paused;
 						_buildFinished = true;
@@ -244,6 +252,35 @@ namespace GESA
 				return false;
 
 			#endif
+		}
+
+
+		int GameControlPanel::executeAndLogCommand(const std::string& command)
+		{
+			std::string full = command + " 2>&1";
+
+			FILE* commandPipe = POPEN(full.c_str(), "r");
+
+			if (!commandPipe)
+			{
+				GESA_ERROR("GameControlPanel::executeAndLogCommand - failed to open pipe for: {}", command);
+                return -1;
+			}
+
+			char buffer[512];
+
+			while (fgets(buffer, sizeof(buffer), commandPipe) != nullptr)
+            {
+				std::string line(buffer);
+				if (!line.empty() && line.back() == '\n') line.pop_back();
+                if (!line.empty() && line.back() == '\r') line.pop_back();
+                if (!line.empty())
+				{
+					GESA_LOG("[build]" << line);
+				}
+			}
+
+			return PCLOSE(commandPipe);
 		}
 
 	}

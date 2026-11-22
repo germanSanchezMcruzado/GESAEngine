@@ -39,8 +39,7 @@ namespace GESA
 
 			_sceneCreatedSuscription = Event::EventBus::subscribe<SceneCreatedEvent>(
 				[this](const SceneCreatedEvent& event) {
-					std::filesystem::path rPath = std::filesystem::relative(event.folderPath, _project->getProjectName());
-					Scene::Scene* nS = Scene::Scenes::createScene(event.sceneName,rPath.string());
+					Scene::Scene* nS = Scene::Scenes::createScene(event.sceneName,event.folderPath);
 					if (nS != nullptr)
 					{
 						GESA_LOG("Scene created");
@@ -49,6 +48,21 @@ namespace GESA
 					else
 					{
 						GESA_WARNING("Scene coult not be created");
+					}
+				}
+			);
+
+			_sceneDeletedSuscription = Event::EventBus::subscribe<SceneDeletedEvent>([this](const SceneDeletedEvent& event)
+				{
+					//we get the bi
+					uint64_t bi = Scene::Scenes::getSceneId(event.filePath);
+
+					//we call the delete operator
+					Scene::Scenes::removeScene(event.filePath);
+
+					if (_actualScene != nullptr)
+					{
+						if(_actualScene->getPa)
 					}
 				}
 			);
