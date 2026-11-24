@@ -10,6 +10,11 @@ namespace GESA
 		/// Class that  manages events and subscribers.
 		/// When someone publishs an event, every subscriber subscribes to it via callback
         /// Note that subscribers only subscribe to events of T type which means they only hear what they want
+        /// IMPORTANT::whenever a suscriber is destroyed (and their called function with them) they MUST
+        /// call unsuscribe, as there is no safety checking to see whether the obj is still alive.
+        /// 
+        /// To call the functions there is a map from type index to Listener (a SID and a callback)
+        /// this map does not check for duplicates, do not suscribe twice.
 		/// </summary>
         class EventBus
         {

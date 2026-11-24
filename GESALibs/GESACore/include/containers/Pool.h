@@ -2,11 +2,19 @@
 #include <vector>
 #include <utility>
 #include <functional>
+#include <optional>
 
 namespace GESA
 {
 	namespace Containers
 	{
+		/// <summary>
+		/// Interface class to use generic pools. When allocating object you must mark wether that slot is active or not
+		/// to kepp track of allocated blocks and initialized ones. When a reserved block is no longer used call free,
+		/// which will mark unactive and call destructor if active and free the slot.
+		/// The class handles independent contiguous blocks of memory, if any block contains at least one used element
+		/// it keeps the whole block, whenever a block is destroyed this triggers the "empty check" action
+		/// </summary>
 		class IPool
 		{
 			public:
@@ -144,7 +152,7 @@ namespace GESA
 
 				void emptyChunk(Chunk* c);
 
-				bool findSlot(T* element, std::pair<uint32_t, uint32_t>& pair) const;
+				std::optional<std::pair<uint32_t,uint32_t>> findSlot(T* element) const;
 
 				std::vector<Chunk*> _chunks;
 				std::vector<std::pair<uint32_t,uint32_t>> _freeIndices;
@@ -235,9 +243,9 @@ namespace GESA
 		template <typename T, size_t CHUNK_SIZE>
 		void Pool<T, CHUNK_SIZE>::markActiveClass(T* element)
 		{
-			std::pair<uint32_t, uint32_t> slot;
-			if (!findSlot(element, slot)) return;
-			_chunks[slot.first]->active[slot.second] = true;
+			std::optional<std::pair<uint32_t, uint32_t>> slot = findSlot(element);
+			if (!slot) return;
+			_chunks[slot->first]->active[slot->second] = true;
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -249,10 +257,10 @@ namespace GESA
 		template <typename T, size_t CHUNK_SIZE>
 		void Pool<T, CHUNK_SIZE>::freeClass(T* element)
 		{
-			std::pair<uint32_t, uint32_t> slot;
-			if (!findSlot(element, slot)) return;
-			_chunks[slot.first]->active[slot.second] = false;
-			_freeIndices.push_back(slot);
+			std::optional<std::pair<uint32_t, uint32_t>> slot = findSlot(element);
+			if (!slot) return;
+			_chunks[slot->first]->active[slot->second] = false;
+			_freeIndices.push_back(*slot);
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -264,28 +272,28 @@ namespace GESA
 		template <typename T, size_t CHUNK_SIZE>
 		void Pool<T, CHUNK_SIZE>::removeClass(T* element)
 		{
-			std::pair<uint32_t, uint32_t> slot;
-			if (!findSlot(element, slot)) return;
+			std::optional<std::pair<uint32_t, uint32_t>> slot = findSlot(element);
+			if (!slot) return;
 
 			element->~T();
-			_chunks[slot.first]->active[slot.second] = false;
-			_freeIndices.push_back(slot);
+			_chunks[slot->first]->active[slot->second] = false;
+			_freeIndices.push_back(*slot);
 
 			// if the chunk is empty delete it
 			for (int j = 0; j < CHUNK_SIZE; j++)
 			{
-				if (_chunks[slot.first]->active[j]) return;
+				if (_chunks[slot->first]->active[j]) return;
 			}
 
 			for (std::vector<std::pair<uint32_t,uint32_t>>::iterator it = _freeIndices.begin(); it != _freeIndices.end(); )
 			{
-				if (it->first == slot.first)
+				if (it->first == slot->first)
 				{
 					it = _freeIndices.erase(it);
 				}
 				else
 				{
-					if (it->first > slot.first)
+					if (it->first > slot->first)
 					{
 						it->first -= 1;
 					}
@@ -293,8 +301,8 @@ namespace GESA
 				}
 			}
 
-			delete _chunks[slot.first];
-			_chunks.erase(_chunks.begin() + slot.first);
+			delete _chunks[slot->first];
+			_chunks.erase(_chunks.begin() + slot->first);
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
@@ -367,7 +375,7 @@ namespace GESA
 		}
 
 		template <typename T, size_t CHUNK_SIZE>
-		bool Pool<T, CHUNK_SIZE>::findSlot(T* element, std::pair<uint32_t, uint32_t>& pair) const
+		std::optional<std::pair<uint32_t,uint32_t>> Pool<T, CHUNK_SIZE>::findSlot(T* element) const
 		{
 			for (uint32_t i = 0; i < _chunks.size(); i++)
 			{
@@ -376,12 +384,11 @@ namespace GESA
 
 				if (element >= start && element < end)
 				{
-					pair = { i, static_cast<uint32_t>(element - start) };
-					return true;
+					return std::pair<uint32_t, uint32_t>{ i, static_cast<uint32_t>(element - start) };
 				}
 			}
 
-			return false;
+			return std::nullopt;
 		}
 
 		// External iterators - SAFE for reentrant iteration
