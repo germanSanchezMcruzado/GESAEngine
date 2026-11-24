@@ -1,5 +1,7 @@
 #include "InputManager.h"
 #include "interfaces/Log.h"
+#include "interfaces/EventBus.h"
+#include "events/InputEvents.h"
 
 namespace GESA
 {
@@ -14,6 +16,16 @@ namespace GESA
 				GESA_VERBOSE("Initializing input provider: " + it->first);
 				it->second->onInit();
 			}
+
+			_providerAddedSID = Event::EventBus::subscribe<Event::Input::ProviderListenerAdded>([this](const Event::Input::ProviderListenerAdded& event) 
+			{
+				providerChanged(event.providerName);
+			});
+
+			_providerRemovedSID = Event::EventBus::subscribe<Event::Input::ProviderListenerRemoved>([this](const Event::Input::ProviderListenerRemoved& event) 
+			{
+				providerChanged(event.providerName);
+			});
 
 			_inited = true;
 
@@ -41,10 +53,13 @@ namespace GESA
 			_inputProviders.clear();
 			_inputMapsStates.clear();
 
+			Event::EventBus::unsubscribe<Event::Input::ProviderListenerAdded>(_providerAddedSID);
+			Event::EventBus::unsubscribe<Event::Input::ProviderListenerRemoved>(_providerRemovedSID);
+
 			GESA_VERBOSE("InputManager destroyed");
 		}
 
-		const std::vector<const void*> InputManager::getState(const std::type_index& type, const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
+		const std::vector<const void*> InputManager::getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const
 		{
 			std::vector<const void*> results;
 
@@ -55,10 +70,10 @@ namespace GESA
 				return results;
 			}
 
-			const void* state = provIt->second->getState(type, listenerName, deviceName, inputName);
+			const void* state = provIt->second->getState(type, address);
 			if (state == nullptr)
 			{
-				GESA_VERBOSE("InputManager::getState - No state for [" + providerName + ":" + deviceName + ":" + inputName + ":" + listenerName + "]");
+				GESA_VERBOSE("InputManager::getState - No state for [" + providerName + ":" + address.deviceName + ":" + address.inputName + ":" + address.listenerName + "]");
 			}
 			else
 			{
@@ -99,7 +114,7 @@ namespace GESA
 						continue;
 					}
 
-					maps[i].cachedState = const_cast<void*>(provIt->second->getState(type, maps[i].listenerName, maps[i].deviceName, maps[i].inputName));
+					maps[i].cachedState = const_cast<void*>(provIt->second->getState(type, maps[i].address));
 				}
 
 				if (maps[i].cachedState != nullptr)
@@ -135,9 +150,7 @@ namespace GESA
 
 					InputMapState mapState;
 					mapState.providerName = providerName;
-					mapState.deviceName = entry.deviceName;
-					mapState.inputName = entry.inputName;
-					mapState.listenerName = entry.listenerName;
+					mapState.address = entry.address;
 					mapState.cachedState = nullptr;
 
 					registerAlias(mapState, entry.aliasName, entryTypeIt->first);
@@ -176,16 +189,6 @@ namespace GESA
 			GESA_VERBOSE("Registering input provider: " + name);
 			_inputProviders[name] = provider;
 
-			provider->setListenerAddedCallback([this, name]() {
-				providerChanged(name);
-				GESA_VERBOSE("Listener added on provider: " + name + ", invalidating caches");
-			});
-
-			provider->setListenerRemovedCallback([this, name]() {
-				providerChanged(name);
-				GESA_VERBOSE("Listener removed on provider: " + name + ", invalidating caches");
-			});
-
 			if(_inited) provider->onInit();
 
 			providerChanged(name);
@@ -195,7 +198,7 @@ namespace GESA
 		{
 			GESA_VERBOSE("Unregistering input provider: " + name);
 
-			std::unordered_map<std::string, IInputProvider*>::iterator& it = _inputProviders.find(name);
+			std::unordered_map<std::string, IInputProvider*>::iterator it = _inputProviders.find(name);
 
 			if (it == _inputProviders.end())
 			{
@@ -225,7 +228,7 @@ namespace GESA
 
 		void InputManager::registerAlias(const InputMapState& mapId, const std::string& aliasName, const std::type_index& type)
 		{
-			GESA_VERBOSE("Registering alias: " + aliasName + " (provider: " + mapId.providerName + ", device: " + mapId.deviceName + ", input: " + mapId.inputName + ")");
+			GESA_VERBOSE("Registering alias: " + aliasName + " (provider: " + mapId.providerName + ", device: " + mapId.address.deviceName + ", input: " + mapId.address.inputName + ")");
 
 			_inputMapsStates[type][aliasName].push_back(mapId);
 		}

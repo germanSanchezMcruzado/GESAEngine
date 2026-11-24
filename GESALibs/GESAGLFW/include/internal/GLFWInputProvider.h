@@ -26,14 +26,12 @@ namespace GESA
 				void onDestroy() override;
 
 				//InputProvider
-				const void* getState(const std::type_index& type, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const;
-				void setListenerAddedCallback(IInputProviderListenerAddedCallback callback) override;
-				void setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback) override;
+				const void* getState(const std::type_index& type, const InputInternalAddress& address) const;
 
 				const std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>& getInputEntries() override;
 
-				void attachExternalListener(void* listener, const std::string& listenerName) override;
-				void removeExternalListener(void* listener) override;
+				void attachExternalListener(void* listener, const std::string& listenerName);
+				void removeExternalListener(void* listener);
 
 			private:
 
@@ -55,10 +53,6 @@ namespace GESA
 				std::unordered_map<GLFWwindow* , InputVec2> _mouseScrollAccumulator;
 				std::unordered_map<GLFWwindow* , InputVec2> _mouseScroll;
 				std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_MOUSE_BUTTON_LAST + 1>> _mouseButtonStates;
-
-				//Events
-				IInputProviderListenerAddedCallback _addedCallback;
-				IInputProviderListenerRemovedCallback _removedCallback;
 
 				Event::EventBus::SubscriptionID _windowCreatedSub;
 				Event::EventBus::SubscriptionID _windowRemovedSub;

@@ -5,16 +5,19 @@ namespace GESA
 {
 	namespace Event
 	{
-		struct WindowCreateEvent
+		namespace Windowing
 		{
-			std::string name;
-			void* handle;
-		};
+			struct WindowCreateEvent
+			{
+				std::string name;
+				void* handle;
+			};
 
-		struct WindowRemovedEvent
-        {
-            std::string name;
-            void* handle;
-        };
+			struct WindowRemovedEvent
+			{
+				std::string name;
+				void* handle;
+			};
+		}
 	}
 }

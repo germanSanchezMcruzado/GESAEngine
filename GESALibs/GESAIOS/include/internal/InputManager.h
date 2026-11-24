@@ -26,7 +26,7 @@ namespace GESA
 				void onUpdate() override;
 				void onDestroy() override;
 
-				const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const override;
+				const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const override;
 
 				const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) override;
 
@@ -61,6 +61,10 @@ namespace GESA
 				std::unordered_map<std::type_index, std::unordered_map<std::string,std::vector<InputMapState>>> _inputMapsStates; //organized by types and aliases, in case the alias is the same they add to the same vector
 
 				bool _inited = false;
+
+				//suscriptions for providers
+				uint64_t _providerAddedSID;
+				uint64_t _providerRemovedSID;
 		};
 	}
 }

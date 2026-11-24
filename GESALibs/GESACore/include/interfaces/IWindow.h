@@ -76,7 +76,7 @@ namespace GESA
 
 				static std::type_index getType(const std::string & name)
 				{
-					std::unordered_map<std::string, std::type_index> map = getWindowProvidersMap();
+					std::unordered_map<std::string, std::type_index>& map = getWindowProvidersMap();
 					std::unordered_map<std::string, std::type_index>::iterator it = map.find(name);
 
 					if (it == map.end()) return std::type_index(typeid(void));

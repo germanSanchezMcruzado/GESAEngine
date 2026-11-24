@@ -1,5 +1,6 @@
 #include "GLFWInputProvider.h"
 #include "events/WindowEvents.h"
+#include "events/InputEvents.h"
 
 namespace GESA
 {
@@ -17,11 +18,11 @@ namespace GESA
 
 		void GLFWInputProvider::onInit()
 		{
-			_windowCreatedSub = Event::EventBus::subscribe<Event::WindowCreateEvent>([this](const Event::WindowCreateEvent& e) {
+			_windowCreatedSub = Event::EventBus::subscribe<Event::Windowing::WindowCreateEvent>([this](const Event::Windowing::WindowCreateEvent& e) {
 				attachExternalListener(e.handle, e.name);
 			});
 
-			_windowRemovedSub = Event::EventBus::subscribe<Event::WindowRemovedEvent>([this](const Event::WindowRemovedEvent& e) {
+			_windowRemovedSub = Event::EventBus::subscribe<Event::Windowing::WindowRemovedEvent>([this](const Event::Windowing::WindowRemovedEvent& e) {
 				removeExternalListener(e.handle);
 			});
 
@@ -112,8 +113,8 @@ namespace GESA
 			_mouseScroll.clear();
 			_mouseScrollAccumulator.clear();
 
-			Event::EventBus::unsubscribe<Event::WindowCreateEvent>(_windowCreatedSub);
-			Event::EventBus::unsubscribe<Event::WindowRemovedEvent>(_windowRemovedSub);
+			Event::EventBus::unsubscribe<Event::Windowing::WindowCreateEvent>(_windowCreatedSub);
+			Event::EventBus::unsubscribe<Event::Windowing::WindowRemovedEvent>(_windowRemovedSub);
 		}
 
 		void GLFWInputProvider::attachExternalListener(void* listener, const std::string& listenerName)
@@ -149,7 +150,7 @@ namespace GESA
 			_mousePositions[window] = { 0, 0 };
 			_mouseDeltas[window] = { 0, 0 };
 
-			if (_addedCallback) _addedCallback();
+			Event::EventBus::publish<Event::Input::ProviderListenerAdded>({GESA::Input::InputRegistry::getName(typeid(*this))});
 		}
 
 		void GLFWInputProvider::removeExternalListener(void* listener)
@@ -165,16 +166,16 @@ namespace GESA
 			_mouseScroll.erase(window);  
 			_mouseScrollAccumulator.erase(window); 
 
-			if (_removedCallback) _removedCallback();
+			Event::EventBus::publish<Event::Input::ProviderListenerRemoved>({GESA::Input::InputRegistry::getName(typeid(*this))});
 		}
 
-		const void* GLFWInputProvider::getState(const std::type_index& type, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const
+		const void* GLFWInputProvider::getState(const std::type_index& type, const InputInternalAddress& address) const
 		{
 			static ButtonState defaultButton = ButtonState::UP;
 			static float defaultFloat = 0.0f;
 			static InputVec2 defaultVec2;
 
-			std::unordered_map<std::string, GLFWwindow*>::const_iterator  windowIt = _nameToWindowMap.find(listenerName);
+			std::unordered_map<std::string, GLFWwindow*>::const_iterator  windowIt = _nameToWindowMap.find(address.listenerName);
 			if (windowIt == _nameToWindowMap.end()) 
 			{
 				if (type == typeid(ButtonState)) return &defaultButton;
@@ -188,19 +189,19 @@ namespace GESA
 			// ButtonState
 			if (type == typeid(Button))
 			{
-				if (deviceName == "keyboard")
+				if (address.deviceName == "keyboard")
 				{
 					std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_KEY_LAST + 1>>::const_iterator  statesIt = _keyboardStates.find(window);
 					if (statesIt == _keyboardStates.end()) return &defaultButton;
-					int glfwKey = resolveKeyName(inputName);
+					int glfwKey = resolveKeyName(address.inputName);
 					if (glfwKey == GLFW_KEY_UNKNOWN || glfwKey < 0 || glfwKey > GLFW_KEY_LAST) return &defaultButton;
 					return &statesIt->second[glfwKey];
 				}
-				if (deviceName == "mouse")
+				if (address.deviceName == "mouse")
 				{
 					std::unordered_map<GLFWwindow*, std::array<ButtonState, GLFW_MOUSE_BUTTON_LAST + 1>>::const_iterator  statesIt = _mouseButtonStates.find(window);
 					if (statesIt == _mouseButtonStates.end()) return &defaultButton;
-					int btn = resolveMouseButtonName(inputName);
+					int btn = resolveMouseButtonName(address.inputName);
 					if (btn < 0 || btn > GLFW_MOUSE_BUTTON_LAST) return &defaultButton;
 					return &statesIt->second[btn];
 				}
@@ -210,10 +211,10 @@ namespace GESA
 			// InputVec2
 			if (type == typeid(InputVec2))
 			{
-				if (deviceName != "mouse") return &defaultVec2;
-				if (inputName == "position") return &_mousePositions.at(window);
-				if (inputName == "delta") return &_mouseDeltas.at(window);
-				if (inputName == "scroll")
+				if (address.deviceName != "mouse") return &defaultVec2;
+				if (address.inputName == "position") return &_mousePositions.at(window);
+				if (address.inputName == "delta") return &_mouseDeltas.at(window);
+				if (address.inputName == "scroll")
 				{
 					std::unordered_map<GLFWwindow* , InputVec2>::const_iterator  scrollIt = _mouseScroll.find(window);
 					if (scrollIt == _mouseScroll.end()) return &defaultVec2;
@@ -229,16 +230,6 @@ namespace GESA
 			}
 
 			return nullptr;
-		}
-
-		void GLFWInputProvider::setListenerAddedCallback(IInputProviderListenerAddedCallback callback)
-		{
-			_addedCallback = callback;
-		}
-
-		void GLFWInputProvider::setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback)
-		{
-			_removedCallback = callback;
 		}
 
 		void GLFWInputProvider::onScroll(GLFWwindow* w, double xoffset, double yoffset)

@@ -32,10 +32,10 @@ namespace GESA
 			{
 				if ((*it)->shouldClose())
 				{
-					Event::WindowRemovedEvent event;
+					Event::Windowing::WindowRemovedEvent event;
 					event.name = (*it)->getName();
 					event.handle = (*it)->getNativeHandle();
-					Event::EventBus::publish<Event::WindowRemovedEvent>(event);
+					Event::EventBus::publish<Event::Windowing::WindowRemovedEvent>(event);
 
 					glfwDestroyWindow((GLFWwindow*)(*it)->getNativeHandle());
 					delete *it;
@@ -54,10 +54,10 @@ namespace GESA
 			// Every window should close
 			for (GESAGLFWWindow* window : _windows)
 			{
-				Event::WindowRemovedEvent event;
+				Event::Windowing::WindowRemovedEvent event;
 				event.name = window->getName();
 				event.handle = window->getNativeHandle();
-				Event::EventBus::publish<Event::WindowRemovedEvent>(event);
+				Event::EventBus::publish<Event::Windowing::WindowRemovedEvent>(event);
 
 				glfwDestroyWindow((GLFWwindow*)window->getNativeHandle());
 				delete window;
@@ -79,11 +79,11 @@ namespace GESA
 			GESAGLFWWindow* iWindow = new GESAGLFWWindow(config.name, window);
 			_windows.push_back(iWindow);
 
-			Event::WindowCreateEvent event;
+			Event::Windowing::WindowCreateEvent event;
 			event.name = config.name;
 			event.handle = window;
 
-			Event::EventBus::publish<Event::WindowCreateEvent>(event);
+			Event::EventBus::publish<Event::Windowing::WindowCreateEvent>(event);
 
 			return iWindow;
 		}
@@ -108,11 +108,11 @@ namespace GESA
 			{
 				if ((*it)->getName() == name)
 				{
-					Event::WindowRemovedEvent event;
+					Event::Windowing::WindowRemovedEvent event;
 					event.name = name;
 					event.handle = (*it)->getNativeHandle();
 
-					Event::EventBus::publish<Event::WindowRemovedEvent>(event);
+					Event::EventBus::publish<Event::Windowing::WindowRemovedEvent>(event);
 
 					glfwDestroyWindow((GLFWwindow*)(*it)->getNativeHandle());
 					delete *it;

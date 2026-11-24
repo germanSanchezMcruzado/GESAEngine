@@ -16,7 +16,7 @@ namespace GESA
 			bool exposed;
 			std::function<void*(void* obj)> getter;
 			PropertyInfo() : type(typeid(void)) {}
-			 PropertyInfo(std::type_index t, std::string n, bool e, std::function<void*(void* obj)> g) : type(t), name(std::move(n)), exposed(e), getter(std::move(g)) {}
+			PropertyInfo(std::type_index t, std::string n, bool e, std::function<void*(void* obj)> g) : type(t), name(std::move(n)), exposed(e), getter(std::move(g)) {}
 		};
 
 		/// <summary>
@@ -24,6 +24,7 @@ namespace GESA
 		/// Note that serializables can inherit their serializables properties form base classes.
 		/// These props are stored to later be serialized/deserialized for other purposes.
 		/// When serializing or deserializing the engine always looks if the prop is registered and if its leaf or serializable, until it reaches a leaf and then tracks back.
+		/// This class does not build new objs, for that purpose use name factory, this class assumes the data is already in memory
 		/// </summary>
 		class SerializableRegistry
 		{

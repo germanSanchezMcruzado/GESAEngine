@@ -6,6 +6,12 @@
 
 namespace GESA
 {
+	/// <summary>
+	/// Class that handles a registry for name to type conversion (although other specific clases like Input registry have this feature)
+	/// This class serves as both a name to type (and viceversa) registry AND as a factory from name or type to new obj(void*) with custom memory
+	/// allocation
+	/// </summary>
+	/// <typeparam name="T">Domain of the registry, f.e Scene::IComponent(for all components to be grouped)</typeparam>
 	template <typename T>
 	class NameFactory
 	{

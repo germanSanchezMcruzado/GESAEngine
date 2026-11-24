@@ -10,9 +10,6 @@ namespace GESA
 
 	namespace Input
 	{
-		using IInputProviderListenerAddedCallback = std::function<void()>;
-		using IInputProviderListenerRemovedCallback = std::function<void()>;
-
 		class Input;
 
 		struct InputConfig
@@ -40,7 +37,7 @@ namespace GESA
 			{
 				return this->state == state;
 			}
-		};
+		};	
 
 
 		struct Axis
@@ -58,37 +55,37 @@ namespace GESA
 		};
 
 		/// <summary>
+		/// Struct that serves as an internal address for a provider input. 
+		/// The map state and entries will use it to ref an internal input obj
+		/// </summary>
+		struct InputInternalAddress
+		{
+			std::string deviceName; //name of the device
+			std::string inputName; //input name
+			std::string listenerName;  //the port
+		};
+
+		/// <summary>
 		/// Struct that serves as an identifier of an actual input state.
 		/// Note that the manager will OR all the same input alias that has the same name (inside the provder can be repeated if the device and input name and listener are NOT equal)
 		/// </summary>
 		struct InputMapState
 		{
 			std::string providerName; //"provider name ej: "glfw"
-			std::string deviceName; //name of the device
-			std::string inputName; //input name
-			std::string listenerName;  //the port
+			InputInternalAddress address;//the internal address
 			void* cachedState = nullptr; //for the input cache
 		};
 
 		struct ProviderInputEntry
 		{
 			std::string aliasName; //the alias of the input ej: "Jump"
-			std::string deviceName; //name of the device
-			std::string inputName; //input name
-			std::string listenerName;  //the port
+			InputInternalAddress address;//the internal address
 		};
 
 		class IInputProvider : public ISystem
 		{
 			public:
-				virtual const void* getState(const std::type_index& type,const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
-				
-				virtual void attachExternalListener(void* listener, const std::string& listenerName) {}
-				virtual void removeExternalListener(void* listener) {}
-
-				virtual void setListenerAddedCallback(IInputProviderListenerAddedCallback callback) {};
-				virtual void setListenerRemovedCallback(IInputProviderListenerRemovedCallback callback) {};
-
+				virtual const void* getState(const std::type_index& type,const InputInternalAddress& address) const = 0;
 				virtual const std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>& getInputEntries() = 0;
 		};
 
@@ -102,7 +99,7 @@ namespace GESA
 
 				virtual IInputProvider* getProvider(const std::string& name) const = 0;
 
-				virtual const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const std::string& listenerName, const std::string& deviceName, const std::string& inputName) const = 0;
+				virtual const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const = 0;
 
 				virtual const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) = 0;
 
@@ -145,12 +142,27 @@ namespace GESA
 
 				static std::type_index getType(const std::string & name)
 				{
-					std::unordered_map<std::string, std::type_index> map = getInputProvidersMap();
+					std::unordered_map<std::string, std::type_index>& map = getInputProvidersMap();
 					std::unordered_map<std::string, std::type_index>::iterator it = map.find(name);
 
 					if (it == map.end()) return std::type_index(typeid(void));
 
 					return it->second;
+				}
+
+				static std::string getName(const std::type_index & type)
+				{
+					std::unordered_map<std::string, std::type_index>& map = getInputProvidersMap();
+					
+					for (std::pair<std::string, std::type_index> pair : map)
+					{
+						if (pair.second == type)
+						{
+							return pair.first;
+						}
+					}
+
+					return "";
 				}
 
 			private:

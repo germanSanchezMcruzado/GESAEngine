@@ -15,6 +15,8 @@ namespace GESA
         /// 
         /// To call the functions there is a map from type index to Listener (a SID and a callback)
         /// this map does not check for duplicates, do not suscribe twice.
+        /// 
+        /// IMPORTANT : ACTUALLY THERE IS NO RECURSION CHECKING, DO NOT ADD OR REMOVE INSIDE CALLBACKS FOR SAFETY
 		/// </summary>
         class EventBus
         {
@@ -37,6 +39,7 @@ namespace GESA
                 {
                     SubscriptionID id;
                     std::function<void(const void*)> callback;
+                    bool valid = true;
                 };
 
                 static SubscriptionID& getNextId()
