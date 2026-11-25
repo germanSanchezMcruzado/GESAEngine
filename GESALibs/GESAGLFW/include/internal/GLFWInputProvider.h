@@ -30,10 +30,10 @@ namespace GESA
 
 				const std::unordered_map<std::type_index, std::vector<ProviderInputEntry>>& getInputEntries() override;
 
+			private:
+		
 				void attachExternalListener(void* listener, const std::string& listenerName);
 				void removeExternalListener(void* listener);
-
-			private:
 
 				int resolveKeyName(const std::string& inputName) const;
 				int resolveMouseButtonName(const std::string& inputName) const;

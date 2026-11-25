@@ -29,7 +29,7 @@ namespace GESA
 
 			bool last = _finalActive;
 
-			//recalculate our active based on the paren
+			//recalculate our active based on the parent
 			_finalActive = parent->getActive() & _active;
 			
 			if (last == _finalActive) return; //nothing changed, no need to recalculate

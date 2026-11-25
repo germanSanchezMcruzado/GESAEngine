@@ -99,7 +99,7 @@ namespace GESA
 
 				virtual IInputProvider* getProvider(const std::string& name) const = 0;
 
-				virtual const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const = 0;
+				virtual const void* getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const = 0;
 
 				virtual const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) = 0;
 

@@ -15,19 +15,17 @@ namespace GESA
 
         /// <summary>
         /// Class that handles the file loading and writing, also async.
-        /// Has mounted paths to substitute the paths with the expressions
-        /// //paths aliases MUST follow ALIAS_NAME://
+        /// Has mounted path to substitute the paths with the expressions
         /// </summary>
         class FileManager : public IFileSystem
         {
             public:
 
-                void onInit() override;       //sets up the system
+                void onInit() override; //sets up the system
                 void onUpdate() override; // update internal state each frame
-                void onDestroy() override;    // release resources 
+                void onDestroy() override; // release resources 
 
                 void mount(const std::string& dirPath) override;
-
 
                 FileHandle open(const std::string& path, FileMode mode = FileMode::READ, bool forceCreate = false) override;
                 void close(FileHandle handle) override;

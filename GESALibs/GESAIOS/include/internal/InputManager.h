@@ -13,9 +13,8 @@ namespace GESA
 	{
 		/// <summary>
 		/// Class that handles and caches inputs from input providers. 
-		/// IMPORTANT:
-		/// Inputs maps cannot collide in the same class type
-		/// In case they collide the input will or the result as more than one state will collide in the same space
+		/// The aliases are organized by type and name, the ones with same type and name are pushed into a vector and the OR logical operator
+		/// are performed with them.
 		/// </summary>
 		class InputManager : public IInputSystem
 		{
@@ -26,7 +25,7 @@ namespace GESA
 				void onUpdate() override;
 				void onDestroy() override;
 
-				const std::vector<const void*> getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const override;
+				const const void* getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const override;
 
 				const std::vector<const void*> getStateByAlias(const std::type_index& type,const std::string& aliasName) override;
 

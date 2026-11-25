@@ -59,15 +59,15 @@ namespace GESA
 			GESA_VERBOSE("InputManager destroyed");
 		}
 
-		const std::vector<const void*> InputManager::getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const
+		const const void* InputManager::getState(const std::type_index& type, const std::string& providerName, const InputInternalAddress& address) const
 		{
-			std::vector<const void*> results;
+			const void* result = nullptr;
 
 			std::unordered_map<std::string, IInputProvider*>::const_iterator provIt = _inputProviders.find(providerName);
 			if (provIt == _inputProviders.end())
 			{
 				GESA_WARNING("InputManager::getState - Provider not found: " + providerName);
-				return results;
+				return result;
 			}
 
 			const void* state = provIt->second->getState(type, address);
@@ -77,10 +77,10 @@ namespace GESA
 			}
 			else
 			{
-				results.push_back(state);
+				result = state;
 			}
 
-			return results;
+			return result;
 		}
 
 		const std::vector<const void*> InputManager::getStateByAlias(const std::type_index& type, const std::string& aliasName)
