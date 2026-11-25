@@ -91,9 +91,9 @@ namespace GESA
 				}
 
 				ImGui::EndTable();
-		}
+			}
 
-	ImGui::EndChild();
-}
+			ImGui::EndChild();
+		}
 	}
 }

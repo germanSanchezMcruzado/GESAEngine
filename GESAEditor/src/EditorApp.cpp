@@ -17,6 +17,7 @@
 #include "interfaces/Log.h"
 #include "Panels/FileExplorerPanel.h"
 #include "Panels/ToolBarPanel.h"
+#include "Panels/StartPanel.h"
 #include "Commands/Trash.h"
 #include "GESA.h"
 
@@ -24,9 +25,17 @@ namespace GESA
 {
 	namespace Editor
 	{
-		EditorApp::EditorApp() : _window(nullptr), _project(nullptr), _subProjectCreated(0), _subProjectOpened(0), _subProjectExit(0), _started(false), _dockingLayoutReady(false)
-		{
 
+		EditorApp::EditorApp()
+		{
+			_window = nullptr;
+			_project = nullptr;
+			_subProjectCreated = 0;
+			_subProjectOpened = 0;
+			_subProjectExit = 0;
+			_started = false;
+			_dockingLayoutReady = false;
+			_startPanel = new StartPanel();
 		}
 
 		bool EditorApp::init()
@@ -60,9 +69,9 @@ namespace GESA
 					glfwSetWindowShouldClose(_window, GLFW_TRUE);
 				}));
 
-			for (IEditorPanel* panel : _panels)
+			if (_startPanel)
 			{
-				panel->onInit();
+				_startPanel->onInit();
 			}
 
 			return true;
@@ -89,9 +98,9 @@ namespace GESA
 				
 					ImGuiViewport* viewport = ImGui::GetMainViewport();
 					ImVec2 dockPos = viewport->WorkPos;
-					dockPos.y += _toolBarHeight;
+					dockPos.y += 60;
 					ImVec2 dockSize = viewport->WorkSize;
-					dockSize.y -= _toolBarHeight;
+					dockSize.y -= 60;
 					ImGui::SetNextWindowPos(dockPos);
 					ImGui::SetNextWindowSize(dockSize);
 					ImGui::SetNextWindowViewport(viewport->ID);
@@ -117,9 +126,20 @@ namespace GESA
 					ImGui::End();
 				}
 
+				if (_startPanel)
+				{
+					if (_startPanel->getActive())
+					{
+						_startPanel->onDraw();
+					}
+				}
+
 				for (IEditorPanel* panel : _panels)
 				{
-					if (panel->getActive()) panel->onDraw();
+					if (panel->getActive())
+					{
+						panel->onDraw();
+					}
 				}
 
 				ImGui::Render();
@@ -142,6 +162,12 @@ namespace GESA
 			Event::EventBus::unsubscribe<ProjectCreatedEvent>(_subProjectCreated);
 			Event::EventBus::unsubscribe<ProjectOpenedEvent>(_subProjectOpened);
 			Event::EventBus::unsubscribe<ProjectExitEvent>(_subProjectExit);
+
+			if (_startPanel)
+			{
+				delete _startPanel;
+				_startPanel = nullptr;
+			}
 
 			for (int i = 0; i < _panels.size(); ++i)
 			{
@@ -171,7 +197,10 @@ namespace GESA
 
 			glfwTerminate();
 
-			if(_started)GESA::shutdown();
+			if (_started)
+			{
+				GESA::shutdown();
+			}
 		}
 
 		void EditorApp::addPanel(IEditorPanel* panel)
@@ -235,7 +264,10 @@ namespace GESA
 
 		void EditorApp::initEditor()
 		{
-			_panels[0]->setActive(false);
+			if (_startPanel)
+			{
+				_startPanel->setActive(false);
+			}
 
 			//Init engine
 			if(!GESA::init(_project->getConfigPath(),"idle"))
@@ -247,42 +279,16 @@ namespace GESA
 
 			EditorIcons::load("resources/icons");
 
-			ToolBarPanel* toolBarPanel = new ToolBarPanel(_toolBarHeight);
-			toolBarPanel->setProject(_project);
-			addPanel(toolBarPanel);
-			toolBarPanel->onInit();
+			//Init all registered panels
+			std::vector<std::string> panelsName = Editor::PanelsRegistry::getAllPanelsNames();
 
-			FileExplorerPanel* fileExplorer = new FileExplorerPanel();
-			fileExplorer->setProject(_project);
-			addPanel(fileExplorer);
-			fileExplorer->onInit();
-
-			LogPanel* logPanel = new LogPanel();
-			logPanel->setProject(_project);
-			addPanel(logPanel);
-			logPanel->onInit();
-
-			SettingsPanel* settingsPanel = new SettingsPanel();
-			settingsPanel->setProject(_project);
-			addPanel(settingsPanel);
-			settingsPanel->onInit();
-			settingsPanel->setActive(false);
-
-			SceneHierarchyPanel* scenePanel = new SceneHierarchyPanel();
-			scenePanel->setProject(_project);
-			addPanel(scenePanel);
-			scenePanel->onInit();
-
-			GameObjectInspectorPanel* goPanel = new GameObjectInspectorPanel();
-			goPanel->setProject(_project);
-			addPanel(goPanel);
-			goPanel->onInit();
-
-			GameControlPanel* gCPanel = new GameControlPanel();
-			gCPanel->setProject(_project);
-			addPanel(gCPanel);
-			gCPanel->onInit();
-
+			for (std::string& s : panelsName)
+			{
+				IEditorPanel * p = GESA::NameFactory<GESA::Editor::IEditorPanel>::create(s);
+				p->setProject(_project);
+				addPanel(p);
+			}
+ 
 			Trash::setRoot(_project->getProjectPath());
 
 			_started = true;

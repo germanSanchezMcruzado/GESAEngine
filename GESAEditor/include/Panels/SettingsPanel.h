@@ -6,6 +6,7 @@
 #include "IEditorPanel.h"
 #include "interfaces/IInput.h"
 #include "interfaces/IWindow.h"
+#include "PanelsRegistry.h"
 
 namespace GESA
 {
@@ -65,5 +66,7 @@ namespace GESA
 				int _newWindowWidth;
 				int _newWindowHeight;
 		};
+
+		REGISTER_EDITOR_PANEL(SettingsPanel)
 	}
 }

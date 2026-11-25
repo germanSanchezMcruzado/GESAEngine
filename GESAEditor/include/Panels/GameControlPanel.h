@@ -13,6 +13,7 @@
 #include "Panels/IEditorPanel.h"
 #include "interfaces/Serializable.h"
 #include "EditorIcons.h"
+#include "PanelsRegistry.h"
 
 namespace GESA
 {
@@ -66,5 +67,7 @@ namespace GESA
 				#endif
 
 		};
+
+		REGISTER_EDITOR_PANEL(GameControlPanel)
 	}
 }

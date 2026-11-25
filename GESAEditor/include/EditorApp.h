@@ -29,6 +29,9 @@ namespace GESA
 			private:
 				GLFWwindow* _window;
 				std::vector<IEditorPanel*> _panels;
+
+				IEditorPanel* _startPanel;
+
 				EditorProject* _project;
 
 				uint64_t _subProjectCreated;
@@ -43,8 +46,6 @@ namespace GESA
 
 				bool _started;
 				bool _dockingLayoutReady;
-
-				int _toolBarHeight = 60;
 		};
 	}
 }

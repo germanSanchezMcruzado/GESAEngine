@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "IEditorPanel.h"
+#include "PanelsRegistry.h"
 #include "MenuRegistry.h"
 
 namespace GESA
@@ -110,6 +111,8 @@ namespace GESA
 				PendingAction _pendingAction;
 				std::string _renameSourcePath;
 		};
+
+		REGISTER_EDITOR_PANEL(FileExplorerPanel)
 
 		#define REGISTER_FILE_EXPLORER_BG_OPTION(menuPath, callback) \
 			REGISTER_MENU_OPTION_ARGS(GESA::Editor::FileExplorerBgDomain, \

@@ -27,7 +27,7 @@ namespace GESA
                 static void insertNode(MenuNode<Args...>& node, const std::string& path, std::function<void(Args...)> cb);
         };
 
-        // --- Implementation ---
+        //Implementation
 
         template<typename Domain, typename... Args>
         void MenuRegistry<Domain, Args...>::registerOption(const std::string& path, std::function<void(Args...)> callback)

@@ -3,7 +3,7 @@
 
 #include "Panels/IEditorPanel.h"
 #include "interfaces/Serializable.h"
-
+#include "PanelsRegistry.h"
 
 namespace GESA
 {
@@ -44,5 +44,7 @@ namespace GESA
 				Scene::GameObject* _selectedGO;
 				uint64_t _selectedGoSuscriptionId;
 		};
+
+		REGISTER_EDITOR_PANEL(GameObjectInspectorPanel)
 	}
 }

@@ -1,6 +1,7 @@
 #include "Panels/IEditorPanel.h"
 #include "interfaces/Serializable.h"
 #include "EditorIcons.h"
+#include "PanelsRegistry.h"
 
 namespace GESA
 {
@@ -24,5 +25,7 @@ namespace GESA
 				void drawLoggingTable();
 
 		};
+
+		REGISTER_EDITOR_PANEL(LogPanel)
 	}
 }

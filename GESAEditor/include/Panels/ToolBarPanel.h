@@ -5,6 +5,7 @@
 
 #include "IEditorPanel.h"
 #include "Panels/MenuRegistry.h"
+#include "PanelsRegistry.h"
 
 namespace GESA
 {
@@ -17,7 +18,7 @@ namespace GESA
 		class ToolBarPanel : public IEditorPanel
 		{
 			public:
-				ToolBarPanel(int h);
+				ToolBarPanel();
 				~ToolBarPanel() override = default;
 
 				void onInit() override;
@@ -32,6 +33,8 @@ namespace GESA
 
 				int _height;
 		};
+
+		REGISTER_EDITOR_PANEL(ToolBarPanel)
 
 		#define REGISTER_TOOLBAR_OPTION(menuPath, callback) \
 			REGISTER_MENU_OPTION(GESA::Editor::ToolBarPanel,menuPath,callback)

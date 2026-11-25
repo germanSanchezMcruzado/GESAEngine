@@ -1,7 +1,7 @@
 #pragma once
 #include "Panels/IEditorPanel.h"
 #include "Scenes.h"
-
+#include "PanelsRegistry.h"
 namespace GESA
 {
 	namespace Scene
@@ -58,5 +58,7 @@ namespace GESA
 
 				float _iconZoom;
 		};
+
+		REGISTER_EDITOR_PANEL(SceneHierarchyPanel)
 	}
 }

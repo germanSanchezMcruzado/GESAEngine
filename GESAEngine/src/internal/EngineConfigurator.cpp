@@ -85,10 +85,7 @@ namespace GESA
 		if (engine.contains("logging"))
 		{
 			std::string level = engine["logging"].value("log_level", "info");
-			if (level == "verbose") Logging::Log::setLevel(Logging::LogLevel::VERBOSE);
-			else if (level == "info") Logging::Log::setLevel(Logging::LogLevel::INFO);
-			else if (level == "warn") Logging::Log::setLevel(Logging::LogLevel::WARN);
-			else if (level == "error") Logging::Log::setLevel(Logging::LogLevel::ERR);
+			Logging::Log::setLevel(Logging::Log::stringToLevel(level));
 		}
 
 		// Window system

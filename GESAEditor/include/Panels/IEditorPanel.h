@@ -1,4 +1,8 @@
 #pragma once
+#include <string>
+#include <typeindex>
+#include <unordered_map>
+#include <vector>
 
 namespace GESA
 {

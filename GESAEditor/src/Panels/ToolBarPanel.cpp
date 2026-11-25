@@ -9,9 +9,9 @@ namespace GESA
 {
     namespace Editor
     {
-        ToolBarPanel::ToolBarPanel(int h)
+        ToolBarPanel::ToolBarPanel()
         {
-            _height = h;
+            _height = 60;
         }
 
         void ToolBarPanel::onInit()

@@ -41,6 +41,14 @@ namespace GESA
                     }
                 }
 
+                static LogLevel stringToLevel(const std::string& levelS)
+                {
+                    if (levelS == "verbose") return LogLevel::VERBOSE;
+			        if (levelS == "info") return LogLevel::INFO;
+			        if (levelS == "warn") return LogLevel::WARN;
+			        return LogLevel::ERR;
+                }
+
                 static void setLevel(LogLevel level)
                 { 
                     _level = level;
