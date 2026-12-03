@@ -26,7 +26,7 @@ namespace GESA
 
 		void SettingsPanel::onInit()
 		{
-			_settingsOpenedSID = Event::EventBus::subscribe<SettingsOpenedEvent>([this](const SettingsOpenedEvent& event)
+			_settingsOpenedSID = GESA::Event::EventBus::subscribe<GESA::Editor::Event::SettingsOpenedEvent>([this](const GESA::Editor::Event::SettingsOpenedEvent& event)
 			{
 				setActive(true);
 			});
@@ -91,12 +91,12 @@ namespace GESA
 
 			if (ImGui::Button("Apply", ImVec2(buttonWidth, 0)))
 			{
-				SettingsAppliedEvent e;
+				GESA::Editor::Event::SettingsAppliedEvent e;
 
 				e.inputConfig = getInputConfig();
 				e.windowingConfig = getWindowingConfig();
 
-				Event::EventBus::publish<SettingsAppliedEvent>(e);
+				GESA::Event::EventBus::publish<GESA::Editor::Event::SettingsAppliedEvent>(e);
 			}
 
 
@@ -107,7 +107,7 @@ namespace GESA
 
 		void SettingsPanel::onDestroy()
 		{
-			GESA::Event::EventBus::unsubscribe<SettingsOpenedEvent>(_settingsOpenedSID);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::SettingsOpenedEvent>(_settingsOpenedSID);
 		}
 
 		Input::InputConfig SettingsPanel::getInputConfig() const

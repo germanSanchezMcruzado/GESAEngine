@@ -1,45 +1,32 @@
 #pragma once
-#include <string>
-#include <vector>
+#include <functional>
+#include <unordered_map>
+#include<string>
+#include<filesystem>
 
 #include "IEditorPanel.h"
+#include "Panels/MenuRegistry.h"
 #include "PanelsRegistry.h"
-#include "MenuRegistry.h"
 
 namespace GESA
 {
 	namespace Editor
 	{
-		struct FileExplorerBgDomain {};
-		struct FileExplorerItemDomain {};
+		class EditorApp;
 
-		/// <summary>
-		/// File explorer panel: navigates the project tree and manages creating,
-		/// deleting, renaming and moving files and folders. Operations are applied
-		/// directly to disk. Scene and code file operations notify the rest of the
-		/// editor through the EventBus. Context menus are built via MenuRegistry.
-		/// </summary>
 		class FileExplorerPanel : public IEditorPanel
 		{
+
 			public:
 
-				struct FileEntry
+				struct FileMenu
 				{
-					std::string name;
-					std::string fullPath;
-					bool isDirectory = false;
+
 				};
 
-				enum class PendingAction
+				struct ExplorerMenu
 				{
-					None,
-					CreateFolder,
-					CreateHeader,
-					CreateSource,
-					CreateComponent,
-					CreateScene,
-					CreateGeneric,
-					Rename
+
 				};
 
 				FileExplorerPanel();
@@ -49,77 +36,93 @@ namespace GESA
 				void onDraw() override;
 				void onDestroy() override;
 
-				// --- Public API (MenuRegistry callbacks use these) ---
-
-				const std::string& getCurrentDir() const;
-				const FileEntry* getSelectedEntry() const;
-
-				void beginCreateModal(PendingAction action, const std::string& title, const std::string& extension);
-				void beginRenameModal(const FileEntry& entry);
-				void deleteSelected();
-				void openSelected();
-				void openInOS(const std::string& path);
-				void refreshEntries();
-
 			private:
 
-				void navigateTo(const std::string& directory);
-				void navigateBack();
+				//helpers
+				bool canGoBack();
+				unsigned int getFileIconForName(const std::string& extension);
+				void copyTemplateAndReplace(const std::filesystem::path& templatePath, const std::filesystem::path& destPath, const std::string& placeholder, const std::string& replacement);
+				std::string truncateText(const std::string& name, float width);
 
-				void onDoubleClick(const FileEntry& entry);
-				void onDelete(const FileEntry& entry);
-				void onMove(const std::string& sourcePath, const std::string& destDir);
+				//drawing
+				void drawToolBar();
+				void drawActualDirectory();
+				void drawActualElement(const std::filesystem::path& path,ImVec2 finalSize);
+				void drawPreviousDirectory();
+				void drawPreviousIcon(std::string& path);
+				void drawFileExplorerMenuOptions();
+				void drawFileOptions();
+				void drawSubMenu(MenuNode<>* subRoot);
+				void drawCreateField();
 
-				void confirmNameModal(const std::string& finalName);
+				//actions
+				void goToDir(const std::filesystem::path& newPath);
+				void openFile(const std::filesystem::path& filePath);
+				void openScene(const std::filesystem::path& path);
+				void openFileInOS(const std::filesystem::path& path);
+				void createFile(); //file name with extension will be created in the current dir
+				void removeFile();
+				void renameFile();
+				void moveFile(const std::filesystem::path& destiny);
 
-				void createFolder(const std::string& dir, const std::string& name);
-				void createFile(const std::string& dir, const std::string& name, const std::string& content);
-				void createComponent(const std::string& dir, const std::string& baseName);
-				void createScene(const std::string& dir, const std::string& name);
-				void renameEntry(const std::string& finalName);
+				//appearance
+				float _zoom;
+				ImVec2 _baseIconSize;
+				ImVec2 _toolBarSize = ImVec2(0, 40);
+				ImVec2 _toolBarIconSize = ImVec2(80, 20);
+				ImVec2 _previousChildSize = ImVec2(150, 0);
+				ImVec2 _previousChildIconSize = ImVec2(32, 32);
+				ImVec2 _actualChildSize = ImVec2(400, 0);
+				ImVec2 _actualChildIconSize = ImVec2(64, 64);
+				ImVec2 _actualChildIconTextSize = ImVec2(100, 32);
+				unsigned int _fileIcon;
+				unsigned int _folderIcon;
+				unsigned int _sceneIcon;
+				unsigned int _sourceIcon;
+				unsigned int _headerIcon;
 
-				std::string getRelativePath(const std::string& absolutePath) const;
+				//navigation
+				std::filesystem::path _actualFolder;
+				std::filesystem::path _previousFolder;
+				std::filesystem::path _actualSelectedPath;
 
-				void drawToolbar();
-				void drawEntries();
-				void drawParentPreview();
-				void drawEntryLabel(float cellX, float textTop, float cellWidth, const std::string& name);
-				void drawItemContextMenu();
-				void drawBackgroundContextMenu();
-				void drawNameModal();
+				//moving
+				std::filesystem::path _movingPath; //from actual dir to actual OR previous
 
-				unsigned int getIconForEntry(const FileEntry& entry) const;
+				//creation
+				bool _creating;
+				std::string _creatingExtension;
+				std::string _creatingDefaultName;
+				unsigned int _fileCreateRequestSID;
 
-				bool isSceneFile(const std::string& name) const;
-				bool isCodeFile(const std::string& name) const;
-				bool isInsideRoot(const std::string& path) const;
-				std::string stripSceneExtension(const std::string& name) const;
+				//modifying
+				bool _renaming;
+				unsigned int _fileRenameRequestSID;
 
-				std::string _currentDir;
-				std::vector<FileEntry> _entries;
-				std::vector<FileEntry> _parentEntries;
+				//destruction
+				unsigned int _fileRemoveRequestSID;
 
-				int _selectedIndex;
-				float _iconZoom;
+				//aux
+				char _inputNameBuffer[255];
 
-				bool _showNameModal;
-				bool _modalFocusInput;
-				std::string _modalTitle;
-				std::string _modalExtension;
-				char _modalNameBuffer[256];
-
-				PendingAction _pendingAction;
-				std::string _renameSourcePath;
 		};
 
 		REGISTER_EDITOR_PANEL(FileExplorerPanel)
 
-		#define REGISTER_FILE_EXPLORER_BG_OPTION(menuPath, callback) \
-			REGISTER_MENU_OPTION_ARGS(GESA::Editor::FileExplorerBgDomain, \
-				GESA::Editor::FileExplorerPanel&, menuPath, callback)
+		//USE THIS FOR GENERIC PANEL ACTIONS
+		#define REGISTER_FILE_EXPLORER_OPTION(menuPath, callback) \
+			REGISTER_MENU_OPTION(GESA::Editor::FileExplorerPanel::ExplorerMenu,menuPath,callback)
 
-		#define REGISTER_FILE_EXPLORER_ITEM_OPTION(menuPath, callback) \
-			REGISTER_MENU_OPTION_ARGS(GESA::Editor::FileExplorerItemDomain, \
-				GESA::Editor::FileExplorerPanel&, menuPath, callback)
+		//USE THIS FOR GENERIC PANEL ACTIONS
+		#define REGISTER_FILE_EXPLORER_CREATE_OPTION(menuPath, filename, extension) \
+			REGISTER_FILE_EXPLORER_OPTION(menuPath, []() \
+			{ \
+				GESA::Event::EventBus::publish<GESA::Editor::Event::FileCreateRequestEvent>( \
+					{filename, extension}); \
+			})
+
+		//USE THIS POR ACTIONS TOUSE ON A SELECTED FILE
+		#define REGISTER_FILE_ACTION(menuPath, callback) \
+			REGISTER_MENU_OPTION(GESA::Editor::FileExplorerPanel::FileMenu,menuPath,callback)
 	}
 }

@@ -33,6 +33,7 @@ namespace GESA
                 FileReadResult read(FileHandle handle) override;
                 FileWriteResult write(FileHandle handle, const std::vector<uint8_t>& data) override;
                 bool exists(const std::string& path) const override;
+                bool rename(const std::string& oldPath, const std::string& newPath ) override;
 
             private:
 

@@ -52,20 +52,20 @@ namespace GESA
 
 			_project = new EditorProject();
 
-			_subProjectCreated = Event::EventBus::subscribe<ProjectCreatedEvent>(
-				std::function<void(const ProjectCreatedEvent&)>([this](const ProjectCreatedEvent& e) {
+			_subProjectCreated = GESA::Event::EventBus::subscribe<GESA::Editor::Event::ProjectCreatedEvent>(
+				std::function<void(const GESA::Editor::Event::ProjectCreatedEvent&)>([this](const GESA::Editor::Event::ProjectCreatedEvent& e) {
 					if (!_project->create(e.folderPath, e.projectName)) return;
 					initEditor();
 				}));
 
-			_subProjectOpened = Event::EventBus::subscribe<ProjectOpenedEvent>(
-				std::function<void(const ProjectOpenedEvent&)>([this](const ProjectOpenedEvent& e) {
+			_subProjectOpened = GESA::Event::EventBus::subscribe<GESA::Editor::Event::ProjectOpenedEvent>(
+				std::function<void(const GESA::Editor::Event::ProjectOpenedEvent&)>([this](const GESA::Editor::Event::ProjectOpenedEvent& e) {
 					if (!_project->open(e.gesaFilePath)) return;
 					initEditor();
 				}));
 
-			_subProjectExit = Event::EventBus::subscribe<ProjectExitEvent>(
-				std::function<void(const ProjectExitEvent&)>([this](const ProjectExitEvent&) {
+			_subProjectExit = GESA::Event::EventBus::subscribe<GESA::Editor::Event::ProjectExitEvent>(
+				std::function<void(const GESA::Editor::Event::ProjectExitEvent&)>([this](const GESA::Editor::Event::ProjectExitEvent&) {
 					glfwSetWindowShouldClose(_window, GLFW_TRUE);
 				}));
 
@@ -159,9 +159,9 @@ namespace GESA
 
 		void EditorApp::shutdown()
 		{
-			Event::EventBus::unsubscribe<ProjectCreatedEvent>(_subProjectCreated);
-			Event::EventBus::unsubscribe<ProjectOpenedEvent>(_subProjectOpened);
-			Event::EventBus::unsubscribe<ProjectExitEvent>(_subProjectExit);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::ProjectCreatedEvent>(_subProjectCreated);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::ProjectOpenedEvent>(_subProjectOpened);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::ProjectExitEvent>(_subProjectExit);
 
 			if (_startPanel)
 			{
@@ -270,7 +270,7 @@ namespace GESA
 			}
 
 			//Init engine
-			if(!GESA::init(_project->getConfigPath(),"idle"))
+			if(!GESA::init(_project->getConfigPath().string(), "idle"))
 			{
 				glfwSetWindowShouldClose(_window, GLFW_TRUE);
 				GESA_ERROR("Could not init engine with config file" << _project->getConfigPath());
@@ -286,6 +286,7 @@ namespace GESA
 			{
 				IEditorPanel * p = GESA::NameFactory<GESA::Editor::IEditorPanel>::create(s);
 				p->setProject(_project);
+				p->onInit();
 				addPanel(p);
 			}
  

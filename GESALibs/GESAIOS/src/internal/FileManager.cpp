@@ -1,3 +1,5 @@
+#include <filesystem>
+
 #include "FileManager.h"
 #include "interfaces/Log.h"
 
@@ -252,6 +254,18 @@ namespace GESA
 
             GESA_VERBOSE("Wrote " + std::to_string(data.size()) + " bytes to: " + it->second.path);
             return result;
+        }
+
+        bool FileManager::rename(const std::string& oldPath, const std::string& newPath)
+        {
+            std::string resolvedOld = oldPath;
+            if (!resolvePath(resolvedOld)) return false;
+
+            std::string resolvedNew = newPath;
+            if (!resolvePath(resolvedNew)) return false;
+
+            std::filesystem::rename(resolvedOld, resolvedNew);
+            return true;
         }
 
         bool FileManager::exists(const std::string& path) const

@@ -14,75 +14,102 @@ namespace GESA
 
 	namespace Editor
 	{
-		// Project
-
-		struct ProjectCreatedEvent
+		namespace Event
 		{
-			std::string folderPath;
-			std::string projectName;
-		};
+			// Project
 
-		struct ProjectOpenedEvent
-		{
-			std::string gesaFilePath;
-		};
+			struct ProjectCreatedEvent
+			{
+				std::string folderPath;
+				std::string projectName;
+			};
 
-		struct ProjectSavedEvent
-		{
-		};
+			struct ProjectOpenedEvent
+			{
+				std::string gesaFilePath;
+			};
 
-		struct ProjectExitEvent
-		{
-		};
+			struct ProjectSavedEvent
+			{};
 
-		// Scene
+			struct ProjectExitEvent
+			{};
 
-		struct SceneCreatedEvent
-		{
-			std::string folderPath;
-			std::string sceneName;
-		};
+			// Scene
+			struct SceneCreateRequestEvent
+			{
+				std::string folderPath;
+				std::string sceneName;
+			};
 
-		struct SceneOpenedEvent
-		{
-			std::string filePath;
-			uint64_t bi;
-		};
+			struct SceneRenameRequestEvent
+			{
+				std::string oldSceneLocalPath;
+				std::string newName;
+			};
 
-		struct SceneDeletedEvent
-		{
-			std::string filePath;
-		};
+			struct ScenePathChangeRequestEvent
+			{
+				std::string oldPath;
+				std::string newPath;
+			};
 
-		// Code Files
+			struct SceneOpenedEvent
+			{
+				std::string filePath;
+			};
 
-		struct CodeFileCreatedEvent
-		{
-			std::string filePath;
-		};
+			struct SceneDeletedEvent
+			{
+				std::string filePath;
+			};
 
-		struct CodeFileDeletedEvent
-		{
-			std::string filePath;
-		};
+			// Code Files
 
-		// Editor
+			struct CodeFileCreatedEvent
+			{
+				std::string filePath;
+			};
 
-		struct GameObjectSelectedEvent
-		{
-			Scene::GameObject* gO;
-		};
+			struct CodeFileDeletedEvent
+			{
+				std::string filePath;
+			};
 
-		// Settings
-		struct SettingsOpenedEvent
-		{
+			// Editor
 
-		};
+			struct GameObjectSelectedEvent
+			{
+				Scene::GameObject* gO;
+			};
 
-		struct SettingsAppliedEvent
-		{
-			Input::InputConfig inputConfig;
-			Windowing::WindowingConfig windowingConfig;
-		};
+			// Settings
+			struct SettingsOpenedEvent
+			{
+
+			};
+
+			struct SettingsAppliedEvent
+			{
+				Input::InputConfig inputConfig;
+				Windowing::WindowingConfig windowingConfig;
+			};
+
+			//File
+			struct FileCreateRequestEvent
+			{
+				std::string defaultFileName = "fileName";
+				std::string defaultExtension = ".txt";
+			};
+
+			struct FileRemoveRequestEvent
+			{
+			};
+
+			struct FileRenameRequestEvent
+			{
+
+			};
+		}
 	}
 }

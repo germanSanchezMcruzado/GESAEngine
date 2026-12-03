@@ -16,6 +16,7 @@ namespace GESA
 
 				static FileReadResult read(FileHandle handle);
                 static FileWriteResult write(FileHandle handle, const std::vector<uint8_t>& data);
+				static bool rename(const std::string& oldPath, const std::string& newPath);
                 static bool exists(const std::string& path);
 
 			private:

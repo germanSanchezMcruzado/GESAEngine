@@ -437,12 +437,6 @@ namespace GESA
 
 		bool SceneManager::removeScene(uint64_t bi)
 		{
-			if (bi == _defaultBuildIndex)
-			{
-				GESA_WARNING("SceneManager::removeScene - Cannot remove default scene , change it first");
-				return false;
-			}
-
 			//remove from active list if present
 			IScene* s = _registry.getSceneById(bi);
 			if (s != nullptr)
@@ -455,7 +449,24 @@ namespace GESA
 
 		bool SceneManager::renameScene(uint64_t bi, const std::string& newName)
 		{
-			return _registry.renameScene(bi, newName);
+			std::string oldPath = getScenePathById(bi);
+
+			if (oldPath == "") return false;
+			if (!_registry.renameScene(bi, newName)) return false;
+
+			//rename the old and new path
+			std::string newPath = oldPath;
+			size_t lastSlash = newPath.rfind('/');
+			if (lastSlash != std::string::npos)
+			{
+				newPath = newPath.substr(0, lastSlash + 1) + newName + ".scene";
+			}
+			else
+			{
+				newPath = newName + ".scene";
+			}
+
+			return File::File::rename(oldPath, newPath);
 		}
 
 		bool SceneManager::moveScene(uint64_t bi, const std::string& newPath)

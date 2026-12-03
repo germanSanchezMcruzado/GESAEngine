@@ -19,8 +19,8 @@ namespace GESA
 
 		void GameObjectInspectorPanel::onInit()
 		{
-			_selectedGoSuscriptionId = Event::EventBus::subscribe<GameObjectSelectedEvent>(
-				[this](const GameObjectSelectedEvent& event)
+			_selectedGoSuscriptionId = GESA::Event::EventBus::subscribe<GESA::Editor::Event::GameObjectSelectedEvent>(
+				[this](const GESA::Editor::Event::GameObjectSelectedEvent& event)
 				{
 					setSelectedGameObject(event.gO);
 				}
@@ -50,7 +50,7 @@ namespace GESA
 		void GameObjectInspectorPanel::onDestroy()
 		{
 			_selectedGO = nullptr;
-			Event::EventBus::unsubscribe<GameObjectSelectedEvent>(_selectedGoSuscriptionId);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::GameObjectSelectedEvent>(_selectedGoSuscriptionId);
 		}
 
 		void GameObjectInspectorPanel::setSelectedGameObject(Scene::GameObject* go)

@@ -45,6 +45,13 @@ namespace GESA
 			return s_instance->write(handle,data);
 		}
 
+		bool File::rename(const std::string& oldPath, const std::string& newPath)
+		{
+			if (s_instance == nullptr) return false;
+
+			return s_instance->rename(oldPath,newPath);
+		}
+
 		bool File::exists(const std::string& path)
 		{
 			if (!s_instance) return false;

@@ -1,5 +1,4 @@
 #include <fstream>
-#include <filesystem>
 #include <sstream>
 
 #ifdef _WIN32
@@ -25,12 +24,12 @@ namespace GESA
 	{
 		EditorProject::EditorProject() : _open(false)
 		{
-			_saveSID = Event::EventBus::subscribe<ProjectSavedEvent>( std::function<void(const ProjectSavedEvent&)>([this](const ProjectSavedEvent& e) {
+			_saveSID = GESA::Event::EventBus::subscribe<GESA::Editor::Event::ProjectSavedEvent>( std::function<void(const GESA::Editor::Event::ProjectSavedEvent&)>([this](const GESA::Editor::Event::ProjectSavedEvent& e) {
 				save();
 				GESA_LOG("Project saved!");
 			}));
 
-			_settingsAppliedSID = Event::EventBus::subscribe<SettingsAppliedEvent>( std::function<void(const SettingsAppliedEvent&)>([this](const SettingsAppliedEvent& e) {
+			_settingsAppliedSID = GESA::Event::EventBus::subscribe<GESA::Editor::Event::SettingsAppliedEvent>( std::function<void(const GESA::Editor::Event::SettingsAppliedEvent&)>([this](const GESA::Editor::Event::SettingsAppliedEvent& e) {
 				_lastInputConfig = e.inputConfig;
 				_lastWindowingConfig = e.windowingConfig;
 				GESA_LOG("Configuration applied");
@@ -39,27 +38,27 @@ namespace GESA
 
 		EditorProject::~EditorProject()
 		{
-			Event::EventBus::unsubscribe<ProjectSavedEvent>(_saveSID);
-			Event::EventBus::unsubscribe<SettingsAppliedEvent>(_settingsAppliedSID);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::ProjectSavedEvent>(_saveSID);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::SettingsAppliedEvent>(_settingsAppliedSID);
 		}
 
-		bool EditorProject::create(const std::string& folderPath, const std::string& projectName)
+		bool EditorProject::create(const std::filesystem::path& folderPath, const std::string& projectName)
 		{
-			std::string projectDir = folderPath + "/" + projectName;
+			std::filesystem::path projectDir = folderPath / projectName;
 
 			if (std::filesystem::exists(projectDir))
 			{
-				GESA_ERROR("Project directory already exists: " + projectDir);
+				GESA_ERROR("Project directory already exists: " + projectDir.string());
 				return false;
 			}
 
 			if (!copyTemplate(projectDir, projectName))
 			{
-				GESA_ERROR("Failed to copy template to: " + projectDir);
+				GESA_ERROR("Failed to copy template to: " + projectDir.string());
 				return false;
 			}
 
-			std::string enginePath = getEditorEnginePath();
+			std::filesystem::path enginePath = getEditorEnginePath();
 			if (enginePath.empty())
 			{
 				GESA_ERROR("Failed to resolve engine path");
@@ -67,16 +66,16 @@ namespace GESA
 			}
 
 			// Rename template .gesa file first
-			std::string templateGesa = projectDir + "/TemplateProject.gesa";
-			std::string gesaFile = projectDir + "/" + projectName + ".gesa";
+			std::filesystem::path templateGesa = projectDir / "TemplateProject.gesa";
+			std::filesystem::path gesaFile = projectDir / (projectName + ".gesa");
 			if (std::filesystem::exists(templateGesa))
 			{
 				std::filesystem::rename(templateGesa, gesaFile);
 			}
 
 			// Now replace placeholders in the renamed/existing files
-			std::string cmakeFile = projectDir + "/CMakeLists.txt";
-			std::string configFile = projectDir + "/engineConfig.json";
+			std::filesystem::path cmakeFile = projectDir / "CMakeLists.txt";
+			std::filesystem::path configFile = projectDir / "engineConfig.json";
 
 			replacePlaceholders(gesaFile, projectName, enginePath);
 			replacePlaceholders(cmakeFile, projectName, enginePath);
@@ -85,7 +84,7 @@ namespace GESA
 			return open(gesaFile);
 		}
 
-		bool EditorProject::open(const std::string& gesaFilePath)
+		bool EditorProject::open(const std::filesystem::path& gesaFilePath)
 		{
 			if (_open)
 			{
@@ -94,14 +93,14 @@ namespace GESA
 
 			if (!std::filesystem::exists(gesaFilePath))
 			{
-				GESA_ERROR("Project file does not exist: " + gesaFilePath);
+				GESA_ERROR("Project file does not exist: " + gesaFilePath.string());
 				return false;
 			}
 
 			std::ifstream file(gesaFilePath);
 			if (!file.is_open())
 			{
-				GESA_ERROR("Failed to open project file: " + gesaFilePath);
+				GESA_ERROR("Failed to open project file: " + gesaFilePath.string());
 				return false;
 			}
 
@@ -126,11 +125,11 @@ namespace GESA
 				return false;
 			}
 
-			_gesaFilePath = gesaFilePath;
+			_gesaFilePath = gesaFilePath.lexically_normal();
 			_projectName = gesa["projectName"].get<std::string>();
-			_enginePath = gesa["enginePath"].get<std::string>();
-			_projectPath = std::filesystem::path(gesaFilePath).parent_path().string();
-			_configPath = _projectPath + "/engineConfig.json";
+			_enginePath = std::filesystem::path(gesa["enginePath"].get<std::string>()).lexically_normal();
+			_projectPath = gesaFilePath.parent_path().lexically_normal();
+			_configPath = (_projectPath / "engineConfig.json").lexically_normal();
 
 			if (!validate())
 			{
@@ -141,7 +140,7 @@ namespace GESA
 			GESA_LOG("Project opened: " + _projectName);
 			return true;
 		}
-		
+
 		//when we want to save the project we need to save the config file, as the main managers contains the truth of the editor project
 		//saving does not compile or modify the .gesa file, nor the cmake files.
 		bool EditorProject::save()
@@ -163,7 +162,7 @@ namespace GESA
 			engineConfig["engine"]["scenes"] = getSceneConfig();
 
 			//now we must save them
-			std::ofstream oFileStream(_configPath,std::ofstream::out | std::ofstream::trunc);
+			std::ofstream oFileStream(_configPath, std::ofstream::out | std::ofstream::trunc);
 
 			if (!oFileStream.is_open())
 			{
@@ -198,42 +197,39 @@ namespace GESA
 		{
 			if (!std::filesystem::exists(_projectPath))
 			{
-				GESA_ERROR("Project path does not exist: " + _projectPath);
+				GESA_ERROR("Project path does not exist: " + _projectPath.string());
 				return false;
 			}
 
 			if (!std::filesystem::exists(_configPath))
 			{
-				GESA_ERROR("Engine config not found: " + _configPath);
+				GESA_ERROR("Engine config not found: " + _configPath.string());
 				return false;
 			}
 
 			if (!std::filesystem::exists(_enginePath))
 			{
-				GESA_ERROR("Engine path not found: " + _enginePath);
+				GESA_ERROR("Engine path not found: " + _enginePath.string());
 				return false;
 			}
 
-			std::string expectedEngine = getEditorEnginePath();
-			for (size_t i = 0; i < expectedEngine.size(); i++)
-			{
-				if (expectedEngine[i] == '\\') expectedEngine[i] = '/';
-			}
+			std::filesystem::path expectedEngine = getEditorEnginePath().lexically_normal();
+
 			if (!expectedEngine.empty() && _enginePath != expectedEngine)
 			{
 				GESA_ERROR("Project engine path differs from editor engine path");
-				GESA_ERROR("  Project:  " + _enginePath);
-				GESA_ERROR("  Editor:   " + expectedEngine);
+				GESA_ERROR("  Project:  " + _enginePath.string());
+				GESA_ERROR("  Editor:   " + expectedEngine.string());
 				return false;
 			}
 
-			if (!std::filesystem::exists(_projectPath + "/src/main.cpp"))
+			if (!std::filesystem::exists(_projectPath / "src/main.cpp"))
 			{
 				GESA_ERROR("Missing src/main.cpp in project");
 				return false;
 			}
 
-			if (!std::filesystem::exists(_projectPath + "/data"))
+			if (!std::filesystem::exists(_projectPath / "data"))
 			{
 				GESA_ERROR("Missing data/ directory in project");
 				return false;
@@ -247,47 +243,51 @@ namespace GESA
 			return _open;
 		}
 
+		//returns the project name (no path)
 		const std::string& EditorProject::getProjectName() const
 		{
 			return _projectName;
 		}
 
-		const std::string& EditorProject::getProjectPath() const
+		//returns the ABSOLUTE project path
+		const std::filesystem::path& EditorProject::getProjectPath() const
 		{
 			return _projectPath;
 		}
 
-		const std::string& EditorProject::getEnginePath() const
+		//returns the ABSOLUTE engine path
+		const std::filesystem::path& EditorProject::getEnginePath() const
 		{
 			return _enginePath;
 		}
 
-		const std::string& EditorProject::getConfigPath() const
+		//returns the ABSOLUTE configPath
+		const std::filesystem::path& EditorProject::getConfigPath() const
 		{
 			return _configPath;
 		}
 
-		bool EditorProject::copyTemplate(const std::string& destPath, const std::string& projectName)
+		bool EditorProject::copyTemplate(const std::filesystem::path& destPath, const std::string& projectName)
 		{
-			std::string enginePath = getEditorEnginePath();
+			std::filesystem::path enginePath = getEditorEnginePath();
 			if (enginePath.empty()) return false;
 
-			std::string templatePath = enginePath + "/GESAEditor/resources/templates/TemplateProject";
+			std::filesystem::path templatePath = enginePath / "GESAEditor/resources/templates/TemplateProject";
 
 			if (!std::filesystem::exists(templatePath))
 			{
-				GESA_ERROR("Template not found: " + templatePath);
+				GESA_ERROR("Template not found: " + templatePath.string());
 				return false;
 			}
 
 			std::filesystem::copy(templatePath, destPath, std::filesystem::copy_options::recursive);
 
-			std::filesystem::copy(std::filesystem::path(enginePath) / "vcpkg.json", std::filesystem::path(destPath)/"vcpkg.json",std::filesystem::copy_options::overwrite_existing);
+			std::filesystem::copy(enginePath / "vcpkg.json", destPath / "vcpkg.json", std::filesystem::copy_options::overwrite_existing);
 
 			return true;
 		}
 
-		bool EditorProject::replacePlaceholders(const std::string& filePath, const std::string& projectName, const std::string& enginePath)
+		bool EditorProject::replacePlaceholders(const std::filesystem::path& filePath, const std::string& projectName, const std::filesystem::path& enginePath)
 		{
 			if (!std::filesystem::exists(filePath)) return false;
 
@@ -300,12 +300,8 @@ namespace GESA
 
 			std::string content = buffer.str();
 
-			// Normalize backslashes to forward slashes for JSON compatibility
-			std::string normalizedEnginePath = enginePath;
-			for (size_t i = 0; i < normalizedEnginePath.size(); i++)
-			{
-				if (normalizedEnginePath[i] == '\\') normalizedEnginePath[i] = '/';
-			}
+			// generic_string() already uses forward slashes, no manual replacement needed
+			std::string normalizedEnginePath = enginePath.generic_string();
 
 			// Replace ENGINE_PATH
 			std::string enginePlaceholder = "ENGINE_PATH";
@@ -333,7 +329,7 @@ namespace GESA
 			return true;
 		}
 
-		std::string EditorProject::getEditorEnginePath() const
+		std::filesystem::path EditorProject::getEditorEnginePath() const
 		{
 			#ifdef _WIN32
 				char buffer[MAX_PATH];
@@ -352,14 +348,14 @@ namespace GESA
 			// Editor exe is in out/build/x64-Debug/GESAEditor/GESAEditor.exe
 			// Engine root is ../../../../ from there
 			std::filesystem::path engineRoot = exePath.parent_path().parent_path().parent_path().parent_path().parent_path();
-			
+
 			if (std::filesystem::exists(engineRoot / "GESAEngine"))
 			{
-				return engineRoot.string();
+				return engineRoot;
 			}
 
 			GESA_WARNING("Could not resolve engine path from exe location");
-			return "";
+			return {};
 		}
 
 		nlohmann::json EditorProject::getInputConfig()
@@ -375,10 +371,10 @@ namespace GESA
 			return inputConfig;
 		}
 
-		nlohmann::json EditorProject::getSceneConfig()		
+		nlohmann::json EditorProject::getSceneConfig()
 		{
 			nlohmann::json sceneConfigJSON;
-			 
+
 			Scene::ScenesConfig scenesConfigDump = Scene::Scenes::dumpConfig();
 
 			sceneConfigJSON["defaultSceneIndex"] = scenesConfigDump.defaultSceneIndex;
@@ -400,10 +396,10 @@ namespace GESA
 			return sceneConfigJSON;
 		}
 
-		nlohmann::json EditorProject::getLoggingConfig()	
+		nlohmann::json EditorProject::getLoggingConfig()
 		{
 			nlohmann::json loggingConfig;
-			
+
 			std::string finalLoggingConfig = "none";
 
 			switch (Logging::Log::getLevel())
@@ -429,7 +425,7 @@ namespace GESA
 
 			return loggingConfig;
 		}
-	
+
 		nlohmann::json EditorProject::getWindowingConfig()
 		{
 			nlohmann::json renderingConfig;

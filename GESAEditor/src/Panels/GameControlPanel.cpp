@@ -133,17 +133,17 @@ namespace GESA
 
 			_buildThread = new std::thread([this]() 
 				{
-					std::string bDir = _project->getProjectPath() + "/out";
+					std::filesystem::path bDir = _project->getProjectPath() / "out";
 
 					//bootstrap if does not exist
-					std::string vcpkgDir = _project->getEnginePath() + "/vcpkg";
+					std::filesystem::path vcpkgDir = _project->getEnginePath() / "vcpkg";
 
 					#ifdef _WIN32
-						std::string vcpkgExe = vcpkgDir + "/vcpkg.exe";
-						std::string bootstrap = "call \"" + vcpkgDir + "/bootstrap-vcpkg.bat\" -disableMetrics";
+						std::filesystem::path vcpkgExe = vcpkgDir / "vcpkg.exe";
+						std::string bootstrap = "call \"" + (vcpkgDir / "bootstrap-vcpkg.bat").string() + "\" -disableMetrics";
 					#else
-						std::string vcpkgExe = vcpkgDir + "/vcpkg";
-						std::string bootstrap = "\"" + vcpkgDir + "/bootstrap-vcpkg.sh\" -disableMetrics";
+						std::filesystem::path vcpkgExe = vcpkgDir / "vcpkg";
+						std::string bootstrap = "\"" + (vcpkgDir / "bootstrap-vcpkg.sh").string() + "\" -disableMetrics";
 					#endif
 
 					if (!std::filesystem::exists(vcpkgExe))
@@ -151,10 +151,10 @@ namespace GESA
 						executeAndLogCommand(bootstrap.c_str());
 					}
 
-					std::string clean = "cmake -E rm -rf \"" + bDir + "\"";
+					std::string clean = "cmake -E rm -rf \"" + bDir.string() + "\"";
 					executeAndLogCommand(clean.c_str());
 
-					std::string cmd = "cmake -S \"" + _project->getProjectPath() + "\" -B \"" + bDir + "\""" -DCMAKE_TOOLCHAIN_FILE=\"" + vcpkgDir + "/scripts/buildsystems/vcpkg.cmake\"" " && cmake --build \"" + bDir + "\"";
+					std::string cmd = "cmake -S \"" + _project->getProjectPath().string() + "\" -B \"" + bDir.string() + "\" -DCMAKE_TOOLCHAIN_FILE=\"" + (vcpkgDir / "scripts/buildsystems/vcpkg.cmake").string() + "\" && cmake --build \"" + bDir.string() + "\"";
 
 					if (executeAndLogCommand(cmd.c_str()) != 0)
 					{		
@@ -170,16 +170,15 @@ namespace GESA
 					}
 				}
 			);
-
 		}
 
 		void GameControlPanel::play()
 		{
-			std::string executablePath = _project->getProjectPath() + "/out/Debug/" + _project->getProjectName() + ".exe";
+			std::filesystem::path executablePath = _project->getProjectPath() / "out/Debug" / (_project->getProjectName() + ".exe");
 			//launchs the game
 			#ifdef _WIN32
 				STARTUPINFO si = { sizeof(si) };
-				if (!CreateProcessA(executablePath.c_str(), NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &_gamePI))
+				if (!CreateProcessA(executablePath.string().c_str(), NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &_gamePI))
 				{
 					GESA_ERROR("GameControlPanel::play - playing failed");
 					return;

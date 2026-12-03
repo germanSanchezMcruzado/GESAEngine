@@ -109,9 +109,9 @@ namespace GESA
 
 			if (selectedPath)
 			{
-				ProjectOpenedEvent event;
+				GESA::Editor::Event::ProjectOpenedEvent event;
 				event.gesaFilePath = std::string(selectedPath);
-				Event::EventBus::publish(event);
+				GESA::Event::EventBus::publish(event);
 			}
 		}
 
@@ -125,18 +125,18 @@ namespace GESA
 
 				if (name)
 				{
-					ProjectCreatedEvent event;
+					GESA::Editor::Event::ProjectCreatedEvent event;
 					event.folderPath = std::string(selectedFolder);
 					event.projectName = std::string(name);
-					Event::EventBus::publish(event);
+					GESA::Event::EventBus::publish(event);
 				}
 			}
 		}
 
 		void StartPanel::onExit()
 		{
-			ProjectExitEvent event;
-			Event::EventBus::publish(event);
+			GESA::Editor::Event::ProjectExitEvent event;
+			GESA::Event::EventBus::publish(event);
 		}
 	}
 }

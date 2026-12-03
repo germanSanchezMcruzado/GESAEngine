@@ -13,6 +13,7 @@ namespace GESA
 				static bool load(const std::string& iconsPath);
 				static void unload();
 
+				//Getter function, use it using the relative path from the actual executable, the resources folder will be coppied there, so "resources/..."
 				static unsigned int getIcon(std::string& path);
 
 			private:

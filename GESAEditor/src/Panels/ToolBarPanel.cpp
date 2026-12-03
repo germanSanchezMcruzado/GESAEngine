@@ -26,12 +26,7 @@ namespace GESA
             ImGui::SetNextWindowPos(viewport->WorkPos);
             ImGui::SetNextWindowSize(ImVec2(viewport->WorkSize.x, (float)_height));
 
-            ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize
-                | ImGuiWindowFlags_NoMove
-                | ImGuiWindowFlags_NoCollapse
-                | ImGuiWindowFlags_NoTitleBar
-                | ImGuiWindowFlags_NoDocking
-                | ImGuiWindowFlags_NoScrollbar;
+            ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoScrollbar;
 
             ImGui::Begin("##Toolbar", nullptr, flags);
 
@@ -100,13 +95,13 @@ namespace GESA
 
         //Register options
         REGISTER_TOOLBAR_OPTION("File/Save", []() {
-            Event::EventBus::publish<ProjectSavedEvent>({});
+            GESA::Event::EventBus::publish<GESA::Editor::Event::ProjectSavedEvent>({});
             GESA_LOG("Saving project...");
         });
 
         REGISTER_TOOLBAR_OPTION("Options/Settings", []() {
             {
-                Event::EventBus::publish<SettingsOpenedEvent>({});
+                GESA::Event::EventBus::publish<GESA::Editor::Event::SettingsOpenedEvent>({});
             }
         });
 

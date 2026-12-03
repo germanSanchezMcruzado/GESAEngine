@@ -7,13 +7,12 @@ namespace GESA
 {
 	namespace Editor
 	{
-		std::string Trash::_trashRoot = "";
-		uint64_t    Trash::_counter   = 0;
+		std::filesystem::path Trash::_trashRoot;
+		uint64_t              Trash::_counter = 0;
 
-		void Trash::setRoot(const std::string& projectRoot)
+		void Trash::setRoot(const std::filesystem::path& projectRoot)
 		{
-			std::filesystem::path root = std::filesystem::path(projectRoot) / ".gesa_trash";
-			_trashRoot = root.string();
+			_trashRoot = projectRoot / ".gesa_trash";
 
 			std::error_code ec;
 			std::filesystem::create_directories(_trashRoot, ec);
@@ -23,52 +22,51 @@ namespace GESA
 			}
 		}
 
-		const std::string& Trash::getRoot()
+		const std::filesystem::path& Trash::getRoot()
 		{
 			return _trashRoot;
 		}
 
-		std::string Trash::moveToTrash(const std::string& originalPath)
+		std::filesystem::path Trash::moveToTrash(const std::filesystem::path& originalPath)
 		{
 			if (_trashRoot.empty())
 			{
 				GESA_WARNING("Trash::moveToTrash - trash root not set");
-				return std::string();
+				return {};
 			}
 
 			if (!std::filesystem::exists(originalPath))
 			{
-				GESA_WARNING("Trash::moveToTrash - source does not exist: " + originalPath);
-				return std::string();
+				GESA_WARNING("Trash::moveToTrash - source does not exist: " + originalPath.string());
+				return {};
 			}
 
 			_counter++;
 
-			std::filesystem::path bucket = std::filesystem::path(_trashRoot) / std::to_string(_counter);
+			std::filesystem::path bucket = _trashRoot / std::to_string(_counter);
 
 			std::error_code ec;
 			std::filesystem::create_directories(bucket, ec);
 			if (ec)
 			{
 				GESA_WARNING("Trash::moveToTrash - failed to create bucket: " + ec.message());
-				return std::string();
+				return {};
 			}
 
-			std::string name = std::filesystem::path(originalPath).filename().string();
-			std::filesystem::path trashPath = bucket / name;
+			std::filesystem::path trashPath = bucket / originalPath.filename();
 
 			std::filesystem::rename(originalPath, trashPath, ec);
 			if (ec)
 			{
 				GESA_WARNING("Trash::moveToTrash - rename failed: " + ec.message());
 				std::filesystem::remove_all(bucket, ec);
-				return std::string();
+				return {};
 			}
 
-			return trashPath.string();
+			return trashPath;
 		}
 
-		bool Trash::restoreFromTrash(const std::string& trashPath, const std::string& originalPath)
+		bool Trash::restoreFromTrash(const std::filesystem::path& trashPath, const std::filesystem::path& originalPath)
 		{
 			if (trashPath.empty())
 			{
@@ -78,13 +76,13 @@ namespace GESA
 
 			if (!std::filesystem::exists(trashPath))
 			{
-				GESA_WARNING("Trash::restoreFromTrash - trash entry not found: " + trashPath);
+				GESA_WARNING("Trash::restoreFromTrash - trash entry not found: " + trashPath.string());
 				return false;
 			}
 
 			if (std::filesystem::exists(originalPath))
 			{
-				GESA_WARNING("Trash::restoreFromTrash - destination already exists: " + originalPath);
+				GESA_WARNING("Trash::restoreFromTrash - destination already exists: " + originalPath.string());
 				return false;
 			}
 
@@ -97,7 +95,7 @@ namespace GESA
 			}
 
 			// Clean up the empty bucket directory
-			std::filesystem::path bucket = std::filesystem::path(trashPath).parent_path();
+			std::filesystem::path bucket = trashPath.parent_path();
 			std::filesystem::remove(bucket, ec);
 
 			return true;
