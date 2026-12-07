@@ -52,11 +52,32 @@ namespace GESA
 			return s_instance->rename(oldPath,newPath);
 		}
 
+		bool File::move(const std::string& oldPath, const std::string& newPath)
+		{
+			if (s_instance == nullptr) return false;
+
+			return s_instance->move(oldPath,newPath);
+		}
+
 		bool File::exists(const std::string& path)
 		{
 			if (!s_instance) return false;
 
 			return s_instance->exists(path);
+		}
+
+		bool File::remove(const std::string& path)
+		{
+			if (!s_instance) return false;
+
+			return s_instance->remove(path);
+		}
+
+		std::string File::getMountedPath()
+		{
+			if (!s_instance) return "";
+
+			return s_instance->getMountedPath();
 		}
 
 	}

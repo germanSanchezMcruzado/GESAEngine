@@ -34,6 +34,10 @@ namespace GESA
                 FileWriteResult write(FileHandle handle, const std::vector<uint8_t>& data) override;
                 bool exists(const std::string& path) const override;
                 bool rename(const std::string& oldPath, const std::string& newPath ) override;
+                bool move(const std::string& oldPath, const std::string& newPath) override;
+                bool remove(const std::string& path) override;
+
+                const std::string& getMountedPath() const override;
 
             private:
 

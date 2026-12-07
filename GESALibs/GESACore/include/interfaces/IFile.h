@@ -64,6 +64,10 @@ namespace GESA
 				virtual FileWriteResult write(FileHandle handle, const std::vector<uint8_t>& data) = 0;
 				virtual bool exists(const std::string& path) const = 0;
 				virtual bool rename(const std::string& oldPath, const std::string& newPath) = 0;
+				virtual bool move(const std::string& oldPath, const std::string& newPath) = 0;
+				virtual bool remove(const std::string& path) = 0;
+
+				virtual const std::string& getMountedPath() const = 0;
 
 			protected:
 				virtual void mount(const std::string& localDirPath) = 0;

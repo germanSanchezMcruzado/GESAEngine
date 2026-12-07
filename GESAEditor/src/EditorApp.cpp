@@ -15,7 +15,7 @@
 #include "EditorEvents.h"
 #include "interfaces/EventBus.h"
 #include "interfaces/Log.h"
-#include "Panels/FileExplorerPanel.h"
+#include "Panels/File/FileExplorerPanel.h"
 #include "Panels/ToolBarPanel.h"
 #include "Panels/StartPanel.h"
 #include "Commands/Trash.h"
@@ -270,7 +270,7 @@ namespace GESA
 			}
 
 			//Init engine
-			if(!GESA::init(_project->getConfigPath().string(), "idle"))
+			if(!GESA::init(_project->getConfigPath().lexically_normal().generic_string(), "idle"))
 			{
 				glfwSetWindowShouldClose(_window, GLFW_TRUE);
 				GESA_ERROR("Could not init engine with config file" << _project->getConfigPath());

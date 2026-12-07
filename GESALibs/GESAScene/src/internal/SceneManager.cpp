@@ -437,6 +437,9 @@ namespace GESA
 
 		bool SceneManager::removeScene(uint64_t bi)
 		{
+			std::string path = getScenePathById(bi);
+			if (path == "") return false;
+
 			//remove from active list if present
 			IScene* s = _registry.getSceneById(bi);
 			if (s != nullptr)
@@ -444,7 +447,7 @@ namespace GESA
 				_activeScenes.erase(std::remove(_activeScenes.begin(), _activeScenes.end(), s), _activeScenes.end());
 			}
 
-			return _registry.removeScene(bi);
+			return _registry.removeScene(bi) && File::File::remove(path);
 		}
 
 		bool SceneManager::renameScene(uint64_t bi, const std::string& newName)
@@ -471,7 +474,10 @@ namespace GESA
 
 		bool SceneManager::moveScene(uint64_t bi, const std::string& newPath)
 		{
-			return _registry.moveScene(bi, newPath);
+			std::string oldPath = getScenePathById(bi);
+			if (oldPath == "") return false;
+
+			return _registry.moveScene(bi, newPath) && File::File::move(oldPath, newPath);
 		}
 
 		// Private

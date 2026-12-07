@@ -53,10 +53,7 @@ namespace GESA
 
 				//suscriptions
 				uint64_t _scenedOpenedSuscription;
-				uint64_t _sceneCreateRequestSuscription;
-				uint64_t _sceneDeletedSuscription;
-				uint64_t _sceneRenameRequestSuscription;
-				uint64_t _scenePathChangeRequestSuscription;
+				uint64_t _sceneRemovedSuscription;
 
 				float _iconZoom;
 		};

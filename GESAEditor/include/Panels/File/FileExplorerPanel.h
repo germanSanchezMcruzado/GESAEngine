@@ -4,9 +4,10 @@
 #include<string>
 #include<filesystem>
 
-#include "IEditorPanel.h"
-#include "Panels/MenuRegistry.h"
-#include "PanelsRegistry.h"
+#include "../IEditorPanel.h"
+#include "..//MenuRegistry.h"
+#include "../PanelsRegistry.h"
+#include "FileExtensionManagersRegistry.h"
 
 namespace GESA
 {
@@ -14,6 +15,9 @@ namespace GESA
 	{
 		class EditorApp;
 
+		/// <summary>
+		/// Panel that navigates through the file system and handles the ui logic. The fs logic is handled by the managers
+		/// </summary>
 		class FileExplorerPanel : public IEditorPanel
 		{
 
@@ -41,7 +45,6 @@ namespace GESA
 				//helpers
 				bool canGoBack();
 				unsigned int getFileIconForName(const std::string& extension);
-				void copyTemplateAndReplace(const std::filesystem::path& templatePath, const std::filesystem::path& destPath, const std::string& placeholder, const std::string& replacement);
 				std::string truncateText(const std::string& name, float width);
 
 				//drawing
@@ -49,7 +52,6 @@ namespace GESA
 				void drawActualDirectory();
 				void drawActualElement(const std::filesystem::path& path,ImVec2 finalSize);
 				void drawPreviousDirectory();
-				void drawPreviousIcon(std::string& path);
 				void drawFileExplorerMenuOptions();
 				void drawFileOptions();
 				void drawSubMenu(MenuNode<>* subRoot);
@@ -105,6 +107,10 @@ namespace GESA
 				//aux
 				char _inputNameBuffer[255];
 
+				//managers 
+				std::unordered_map<std::string, IFileExtensionManager*> _extensionManagers;
+				IFileExtensionManager* _defaultExtensionManager;
+
 		};
 
 		REGISTER_EDITOR_PANEL(FileExplorerPanel)
@@ -117,12 +123,20 @@ namespace GESA
 		#define REGISTER_FILE_EXPLORER_CREATE_OPTION(menuPath, filename, extension) \
 			REGISTER_FILE_EXPLORER_OPTION(menuPath, []() \
 			{ \
-				GESA::Event::EventBus::publish<GESA::Editor::Event::FileCreateRequestEvent>( \
-					{filename, extension}); \
+				GESA::Event::EventBus::publish<GESA::Editor::Event::FileCreateRequestEvent>({filename, extension}); \
 			})
 
 		//USE THIS POR ACTIONS TOUSE ON A SELECTED FILE
 		#define REGISTER_FILE_ACTION(menuPath, callback) \
 			REGISTER_MENU_OPTION(GESA::Editor::FileExplorerPanel::FileMenu,menuPath,callback)
+
+		//USE THIS TO REGISTER A MANAGER FOREACH FILE EXTENSION
+		#define REGISTER_FILE_EXTENSION_MANAGER(extension, ClassName) \
+			static bool _reg_file_ext_mgr_##ClassName = []() { \
+				GESA::Editor::FileExtensionManagersRegistry::addFileExtensionManager( \
+					extension, []() -> GESA::Editor::IFileExtensionManager* { return new ClassName(); } \
+				); \
+				return true; \
+			}()
 	}
 }

@@ -31,7 +31,7 @@ namespace GESA
 			return false;
 		}
 
-		std::string projectDir = configFilePath.parent_path().string();
+		std::string projectDir = configFilePath.parent_path().lexically_normal().generic_string();
 		_engine->_fileSystem->mount(projectDir);
 
 		std::string configFileName = configFilePath.filename().string();

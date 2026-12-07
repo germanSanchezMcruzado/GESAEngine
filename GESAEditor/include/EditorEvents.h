@@ -30,50 +30,11 @@ namespace GESA
 			};
 
 			struct ProjectSavedEvent
-			{};
+			{
+			};
 
 			struct ProjectExitEvent
-			{};
-
-			// Scene
-			struct SceneCreateRequestEvent
 			{
-				std::string folderPath;
-				std::string sceneName;
-			};
-
-			struct SceneRenameRequestEvent
-			{
-				std::string oldSceneLocalPath;
-				std::string newName;
-			};
-
-			struct ScenePathChangeRequestEvent
-			{
-				std::string oldPath;
-				std::string newPath;
-			};
-
-			struct SceneOpenedEvent
-			{
-				std::string filePath;
-			};
-
-			struct SceneDeletedEvent
-			{
-				std::string filePath;
-			};
-
-			// Code Files
-
-			struct CodeFileCreatedEvent
-			{
-				std::string filePath;
-			};
-
-			struct CodeFileDeletedEvent
-			{
-				std::string filePath;
 			};
 
 			// Editor
@@ -95,6 +56,18 @@ namespace GESA
 				Windowing::WindowingConfig windowingConfig;
 			};
 
+			//Scene
+			struct SceneOpenedEvent
+			{
+				std::string sceneLocalpath;
+			};
+
+			struct SceneRemovedEvent
+			{
+				std::string sceneLocalpath;
+			};
+
+
 			//File
 			struct FileCreateRequestEvent
 			{
@@ -104,6 +77,7 @@ namespace GESA
 
 			struct FileRemoveRequestEvent
 			{
+
 			};
 
 			struct FileRenameRequestEvent

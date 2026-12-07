@@ -33,57 +33,14 @@ namespace GESA
 
 			_scenedOpenedSuscription = GESA::Event::EventBus::subscribe<GESA::Editor::Event::SceneOpenedEvent>(
 				[this](const GESA::Editor::Event::SceneOpenedEvent& event) {
-					loadScene(event.filePath);
+					loadScene(event.sceneLocalpath);
 				}
 			);
 
-			_sceneRenameRequestSuscription = GESA::Event::EventBus::subscribe<GESA::Editor::Event::SceneRenameRequestEvent>(
-				[this](const GESA::Editor::Event::SceneRenameRequestEvent& event) {
-					//try to rename the scene if possible
-					uint64_t bi = Scene::Scenes::getSceneIdByPath(event.oldSceneLocalPath);
-
-					if (bi == UINT64_MAX)
-					{
-						GESA_ERROR("Cannot rename scene path not found");
-					}
-
-					Scene::Scenes::renameSceneById(bi, event.newName);
-				}
-			);
-
-			_scenePathChangeRequestSuscription = GESA::Event::EventBus::subscribe<GESA::Editor::Event::ScenePathChangeRequestEvent>(
-				[this](const GESA::Editor::Event::ScenePathChangeRequestEvent& event) {
-					//try to rename the scene if possible
-					uint64_t bi = Scene::Scenes::getSceneIdByPath(event.oldPath);
-
-					if (bi == UINT64_MAX)
-					{
-						GESA_ERROR("Cannot change scene path, path not found");
-					}
-
-					Scene::Scenes::moveSceneById(bi, event.newPath);
-				}
-			);
-
-			_sceneCreateRequestSuscription = GESA::Event::EventBus::subscribe<GESA::Editor::Event::SceneCreateRequestEvent>(
-				[this](const GESA::Editor::Event::SceneCreateRequestEvent& event) {
-					Scene::Scene* nS = Scene::Scenes::createScene(event.sceneName,event.folderPath);
-					if (nS != nullptr)
-					{
-						GESA_LOG("Scene created");
-						loadScene(nS->getBuildIndex());
-					}
-					else
-					{
-						GESA_WARNING("Scene coult not be created");
-					}
-				}
-			);
-
-			_sceneDeletedSuscription = GESA::Event::EventBus::subscribe<GESA::Editor::Event::SceneDeletedEvent>([this](const GESA::Editor::Event::SceneDeletedEvent& event)
+			_sceneRemovedSuscription = GESA::Event::EventBus::subscribe<GESA::Editor::Event::SceneRemovedEvent>([this](const GESA::Editor::Event::SceneRemovedEvent& event)
 			{
 				//the scene was removed from file so unregister it
-				uint64_t sId = Scene::Scenes::getSceneIdByPath(event.filePath);
+				uint64_t sId = Scene::Scenes::getSceneIdByPath(event.sceneLocalpath);
 
 				// Check if the deleted scene was the one we had loaded.
 				if (_actualScene != nullptr && _actualScene->getBuildIndex() == sId)
@@ -92,12 +49,6 @@ namespace GESA
 					// pointing to it, drop the pointer and load the default.
 					_actualScene = nullptr;
 					loadScene(Scene::Scenes::getDefaultSceneIndex());
-				}
-
-				//if exists call remove
-				if (sId != UINT64_MAX)
-				{
-					Scene::Scenes::removeSceneById(sId);
 				}
 
 			});
@@ -198,9 +149,7 @@ namespace GESA
 		void SceneHierarchyPanel::onDestroy()
 		{
 			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::SceneOpenedEvent>(_scenedOpenedSuscription);
-			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::SceneDeletedEvent>(_sceneDeletedSuscription);
-			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::SceneCreateRequestEvent>(_sceneCreateRequestSuscription);
-			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::SceneRenameRequestEvent>(_sceneRenameRequestSuscription);
+			GESA::Event::EventBus::unsubscribe<GESA::Editor::Event::SceneRemovedEvent>(_sceneRemovedSuscription);
 
 			_actualScene = nullptr;
 			selectGo(nullptr);

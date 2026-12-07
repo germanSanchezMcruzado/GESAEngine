@@ -2,12 +2,15 @@
 #include <fstream>
 
 #include "interfaces/Log.h"
-#include "Panels/FileExplorerPanel.h"
+#include "Panels/File/FileExplorerPanel.h"
 #include "EditorIcons.h"
 #include "EditorProject.h"
 #include "EditorEvents.h"
 #include "interfaces/EventBus.h"
 #include "Panels/MenuRegistry.h"
+#include "Panels/File/DefaultFileExtensionManager.h"
+#include "Panels/File/SceneFileExtensionManager.h"
+#include "Panels/File/ComponentFileExtensionManager.h"
 
 namespace GESA
 {
@@ -32,6 +35,20 @@ namespace GESA
 			_sceneIcon = EditorIcons::getIcon(std::string("resources/icons/scene.png"));
 			_sourceIcon = EditorIcons::getIcon(std::string("resources/icons/cpp.png"));
 			_headerIcon = EditorIcons::getIcon(std::string("resources/icons/header.png"));
+
+			//get all file extensions
+			const std::unordered_map<std::string, std::function<IFileExtensionManager*()>>& fileManagersMap = FileExtensionManagersRegistry::getFileExtensionManagersRegisty();
+
+			for (std::pair<std::string, std::function<IFileExtensionManager*()>> pair : fileManagersMap)
+			{
+				IFileExtensionManager* instance = pair.second();
+				_extensionManagers[pair.first] = instance;
+				FileExtensionManagersRegistry::registerInstance(pair.first, instance);
+			}
+
+			_defaultExtensionManager = new DefaultFileExtensionManager();
+			FileExtensionManagersRegistry::setDefaultInstance(_defaultExtensionManager);
+
 
 			_fileCreateRequestSID = GESA::Event::EventBus::subscribe<Event::FileCreateRequestEvent>([this](const Event::FileCreateRequestEvent& e) {
 				_creating = true;
@@ -70,6 +87,19 @@ namespace GESA
 			GESA::Event::EventBus::unsubscribe<Event::FileCreateRequestEvent>(_fileCreateRequestSID);
 			GESA::Event::EventBus::unsubscribe<Event::FileRemoveRequestEvent>(_fileRemoveRequestSID);
 			GESA::Event::EventBus::unsubscribe<Event::FileRenameRequestEvent>(_fileRenameRequestSID);
+
+			//delete all extension managers
+			FileExtensionManagersRegistry::clearInstances();
+
+			for (std::pair<std::string, IFileExtensionManager*> pair : _extensionManagers)
+			{
+				delete pair.second;
+			}
+			_extensionManagers.clear();
+
+			delete _defaultExtensionManager;
+			_defaultExtensionManager = nullptr;
+
 		}
 
 		void FileExplorerPanel::drawToolBar()
@@ -455,11 +485,6 @@ namespace GESA
 			ImGui::EndChild();
 		}
 
-		void FileExplorerPanel::drawPreviousIcon(std::string& path)
-		{
-
-		}
-
 		//draws the explorer options
 		void FileExplorerPanel::drawFileExplorerMenuOptions()
 		{
@@ -551,87 +576,33 @@ namespace GESA
 		void FileExplorerPanel::goToDir(const std::filesystem::path& newPath)
 		{
 			//move to the newpath and update the previous path
-			_previousFolder = _actualFolder;
 			_actualFolder = newPath;
-
+			_previousFolder = _actualFolder == _project->getProjectPath() ? "" : _actualFolder.parent_path();
+			
 			_actualSelectedPath = "";
 		}
 
 		void FileExplorerPanel::openFile(const std::filesystem::path& filePath)
 		{
-			std::string fileExtension = filePath.extension().string();
+			std::filesystem::path localPath = std::filesystem::relative(filePath, _project->getProjectPath()).lexically_normal().generic_string();
 
-			//if its a scene call an open event with the local path
-			if (fileExtension == ".scene")
-			{
-				std::filesystem::path rPath = std::filesystem::relative(filePath, _project->getProjectPath());
-				GESA::Event::EventBus::publish<Event::SceneOpenedEvent>({rPath.generic_string()});
-				return;
-			}
-
-			#ifdef _WIN32
-				system(("start \"\" \"" + filePath.string() + "\"").c_str());
-			#elif __linux__
-				system(("xdg-open \"" + filePath.string() + "\"").c_str());
-			#elif __APPLE__
-				system(("open \"" + filePath.string() + "\"").c_str());
-			#endif
-
+			std::string ext = localPath.extension().string();
+			IFileExtensionManager* mgr = FileExtensionManagersRegistry::getManagerFor(ext);
+			mgr->open(localPath);
 		}
 
 		void FileExplorerPanel::createFile()
 		{
-			std::filesystem::path fileCreateWholePath = _actualFolder / std::filesystem::path(_inputNameBuffer + _creatingExtension);
+			std::filesystem::path wholePath = _actualFolder / std::filesystem::path(_inputNameBuffer + _creatingExtension);
+			std::filesystem::path localPath = std::filesystem::relative(wholePath, _project->getProjectPath()).lexically_normal().generic_string();
 
-			//if file or folder already exists
-			if (std::filesystem::exists(fileCreateWholePath))
-			{
-				GESA_ERROR("FileExplorerPanel::createFile - File already exists: " << fileCreateWholePath.filename().string());
-				return;
-			}
-
-			//if its a dir create it
-			if (_creatingExtension.empty())
-			{
-				if (!std::filesystem::create_directory(_actualFolder / _inputNameBuffer))
-				{
-					GESA_ERROR("FileExplorerPanel::createFile - Could not create file with name " << fileCreateWholePath.filename());
-				}
-
-				return;
-			}
-
-			std::string fileExtension = fileCreateWholePath.extension().string();
-
-			//if its a scene call the event, the manager will handle all the necessary logic, if its created it will be updated
-			if (fileExtension == ".scene")
-			{
-				std::filesystem::path relativeDirPath = std::filesystem::relative(fileCreateWholePath.parent_path(), _project->getProjectPath());
-				std::string relativeStr = (relativeDirPath == ".") ? "" : relativeDirPath.generic_string();
-				GESA::Event::EventBus::publish<Event::SceneCreateRequestEvent>({relativeStr,_inputNameBuffer});
-				return;
-			}
-
-			//if its a component, .comp is a virtual extension only used by the file explorer panel, in the system will be .h a .cpp 
-			if (fileExtension == ".comp")
-			{
-				std::filesystem::path templateDir = "resources/templates/TemplateFiles/";
-				std::string name = _inputNameBuffer;
-
-				copyTemplateAndReplace(templateDir / "TemplateComponent.h", _actualFolder / (name + ".h"), "$ComponentName", name);
-
-				copyTemplateAndReplace(templateDir / "TemplateComponent.cpp", _actualFolder / (name + ".cpp"), "$ComponentName", name);
-
-				return;
-			}
-
-			//default
-			std::ofstream file(fileCreateWholePath);
+			IFileExtensionManager* mgr = FileExtensionManagersRegistry::getManagerFor(_creatingExtension);
+			mgr->create(localPath);
 		}
 
 		void FileExplorerPanel::removeFile()
 		{
-			if (!std::filesystem::exists(_actualSelectedPath)) return;
+			if (_actualSelectedPath.empty()) return;
 
 			if (_actualFolder != _actualSelectedPath.parent_path())
 			{
@@ -639,123 +610,57 @@ namespace GESA
 				return;
 			}
 
-			if (std::filesystem::is_directory(_actualSelectedPath))
-			{
-				for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(_actualSelectedPath))
-				{
-					if (entry.path().extension().string() == ".scene")
-					{
-						std::filesystem::path rPath = std::filesystem::relative(entry.path(), _project->getProjectPath());
-						GESA::Event::EventBus::publish<Event::SceneDeletedEvent>({rPath.generic_string()});
-					}
-				}
+			std::filesystem::path localPath = std::filesystem::relative(_actualSelectedPath, _project->getProjectPath()).lexically_normal().generic_string();
 
-				std::filesystem::remove_all(_actualSelectedPath);
-			}
-			else
-			{
-				if (_actualSelectedPath.extension().string() == ".scene")
-				{
-					std::filesystem::path rPath = std::filesystem::relative(_actualSelectedPath, _project->getProjectPath());
-					GESA::Event::EventBus::publish<Event::SceneDeletedEvent>({rPath.generic_string()});
-				}
-
-				if (!std::filesystem::remove(_actualSelectedPath))
-				{
-					GESA_ERROR("Error deleting file: " << _actualSelectedPath.filename().string());
-					return;
-				}
-			}
+			std::string ext = localPath.extension().generic_string();
+			IFileExtensionManager* mgr = FileExtensionManagersRegistry::getManagerFor(ext);
+			mgr->remove(localPath);
 
 			_actualSelectedPath.clear();
 		}
 
 		void FileExplorerPanel::renameFile()
 		{
-			if (!std::filesystem::exists(_actualSelectedPath))
+			if (_actualSelectedPath.empty())
 			{
-				GESA_ERROR("Cannot rename, file does not exist");
+				GESA_ERROR("Cannot rename, no file selected");
 				return;
 			}
 
 			std::filesystem::path newPath = _actualFolder / (_inputNameBuffer + _actualSelectedPath.extension().string());
-			if (std::filesystem::exists(newPath))
-			{
-				GESA_ERROR("Cannot rename, file name already exists");
-				return;
-			}
 
-			if (_actualSelectedPath.extension() == ".scene")
-			{
-				std::string sceneLocalPath = std::filesystem::relative(_actualSelectedPath, _project->getProjectPath()).generic_string();
-				if (sceneLocalPath == ".") sceneLocalPath = "";
-				GESA::Event::EventBus::publish<Editor::Event::SceneRenameRequestEvent>({sceneLocalPath, _inputNameBuffer});
-			}
-			else
-			{
-				if (std::filesystem::is_directory(_actualSelectedPath))
-				{
-					//if its a dir notify renaming of scene paths
-					std::vector<std::string> oldScenePaths;
-					for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(_actualSelectedPath))
-					{
-						if (entry.path().extension() == ".scene")
-						{
-							oldScenePaths.push_back(std::filesystem::relative(entry.path(), _project->getProjectPath()).generic_string());
-						}
-					}
+			std::filesystem::path oldLocal = std::filesystem::relative(_actualSelectedPath, _project->getProjectPath()).lexically_normal().generic_string();
+			std::filesystem::path newLocal = std::filesystem::relative(newPath, _project->getProjectPath()).lexically_normal().generic_string();
 
-					// rename the directory and calc the new paths
-					std::filesystem::rename(_actualSelectedPath, newPath);
-
-					std::string oldDirRel = std::filesystem::relative(_actualSelectedPath, _project->getProjectPath()).generic_string();
-					std::string newDirRel = std::filesystem::relative(newPath, _project->getProjectPath()).generic_string();
-
-					for (const std::string& oldScene : oldScenePaths)
-					{
-						std::string newScene = oldScene;
-						newScene.replace(0, oldDirRel.size(), newDirRel);
-						GESA::Event::EventBus::publish<GESA::Editor::Event::ScenePathChangeRequestEvent>({oldScene, newScene});
-					}
-				}
-				else
-				{
-					std::filesystem::rename(_actualSelectedPath, newPath);
-				}
-			}
+			std::string ext = oldLocal.extension().generic_string();
+			IFileExtensionManager* mgr = FileExtensionManagersRegistry::getManagerFor(ext);
+			mgr->rename(oldLocal, newLocal);
 
 			std::strcpy(_inputNameBuffer, "");
 		}
 
-		//moves the drag drop file or folder to the destiny
 		void FileExplorerPanel::moveFile(const std::filesystem::path& destiny)
 		{
-			int a = 1;
+			if (_movingPath.empty()) return;
+
+			std::filesystem::path newPath = destiny / _movingPath.filename();
+
+			if (newPath == _movingPath || destiny == _movingPath.parent_path()) return;
+
+			std::filesystem::path oldLocal = std::filesystem::relative(_movingPath, _project->getProjectPath()).lexically_normal().generic_string();
+			std::filesystem::path newLocal = std::filesystem::relative(newPath, _project->getProjectPath()).lexically_normal().generic_string();
+
+			std::string ext = oldLocal.extension().generic_string();
+			IFileExtensionManager* mgr = FileExtensionManagersRegistry::getManagerFor(ext);
+			mgr->move(oldLocal, newLocal);
+
+			_movingPath.clear();
 		}
 
 		//helpers
 		bool FileExplorerPanel::canGoBack()
 		{
 			return _actualFolder != _project->getProjectPath();
-		}
-
-		void FileExplorerPanel::copyTemplateAndReplace(const std::filesystem::path& templatePath,const std::filesystem::path& destPath,const std::string& placeholder,const std::string& replacement)
-		{
-			std::filesystem::copy_file(templatePath, destPath);
-
-			std::ifstream in(destPath);
-			std::string content((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
-			in.close();
-
-			size_t pos = 0;
-			while ((pos = content.find(placeholder, pos)) != std::string::npos)
-			{
-				content.replace(pos, placeholder.length(), replacement);
-				pos += replacement.length();
-			}
-
-			std::ofstream out(destPath);
-			out << content;
 		}
 
 		//helper funciton that given a width and an original name gives the truncated version
@@ -813,5 +718,9 @@ namespace GESA
 		REGISTER_FILE_ACTION("Rename", []() {
 			GESA::Event::EventBus::publish<GESA::Editor::Event::FileRenameRequestEvent>({});
 		});
+
+		//File extensions
+		REGISTER_FILE_EXTENSION_MANAGER(".scene", SceneFileExtensionManager);
+		REGISTER_FILE_EXTENSION_MANAGER(".comp", ComponentFileExtensionManager);
 	}
 }

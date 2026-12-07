@@ -268,6 +268,88 @@ namespace GESA
             return true;
         }
 
+        bool FileManager::move(const std::string& oldPath, const std::string& newPath)
+        {
+            GESA_VERBOSE("Moving file: " + oldPath + " -> " + newPath);
+
+            std::string resolvedOld = oldPath;
+            if (!resolvePath(resolvedOld))
+            {
+                GESA_WARNING("Move failed, invalid source path: " + oldPath);
+                return false;
+            }
+
+            std::string resolvedNew = newPath;
+            if (!resolvePath(resolvedNew))
+            {
+                GESA_WARNING("Move failed, invalid destination path: " + newPath);
+                return false;
+            }
+
+            // verify the file exists
+            if (!exists(oldPath))
+            {
+                GESA_ERROR("Move failed, source file does not exist: " + resolvedOld);
+                return false;
+            }
+
+            // verify dest does not exist
+            if (exists(newPath))
+            {
+                GESA_ERROR("Move failed, destination already exists: " + resolvedNew);
+                return false;
+            }
+
+            // close file if opened
+            for (std::pair<const uint64_t, OpenFile>& pair : _openFiles)
+            {
+                if (pair.second.path == resolvedOld)
+                {
+                    GESA_ERROR("Move failed, file is currently open: " + resolvedOld);
+                    return false;
+                }
+            }
+
+            // create all the dirs
+            std::filesystem::path destPath(resolvedNew);
+            if (destPath.has_parent_path())
+            {
+                std::error_code ec;
+                std::filesystem::create_directories(destPath.parent_path(), ec);
+                if (ec)
+                {
+                    GESA_ERROR("Move failed, could not create destination directory: " + ec.message());
+                    return false;
+                }
+            }
+
+            // move the file
+            std::error_code ec;
+            std::filesystem::rename(resolvedOld, resolvedNew, ec);
+
+            if (ec)
+            {
+                GESA_WARNING("Rename failed, trying copy+remove: " + ec.message());
+
+                std::filesystem::copy_file(resolvedOld, resolvedNew, std::filesystem::copy_options::overwrite_existing, ec);
+                if (ec)
+                {
+                    GESA_ERROR("Move failed during copy: " + ec.message());
+                    return false;
+                }
+
+                std::filesystem::remove(resolvedOld, ec);
+                if (ec)
+                {
+                    GESA_ERROR("Move succeeded copy but failed to remove original: " + ec.message());
+                    return false;
+                }
+            }
+
+            GESA_VERBOSE("File moved successfully: " + resolvedOld + " -> " + resolvedNew);
+            return true;
+        }
+
         bool FileManager::exists(const std::string& path) const
         {
             std::string resolved = path;
@@ -276,5 +358,86 @@ namespace GESA
             std::ifstream file(resolved);
             return file.good();
         }
+
+        bool FileManager::remove(const std::string& path)
+        {
+            GESA_VERBOSE("Removing file: " + path);
+
+            std::string resolvedPath = path;
+            if (!resolvePath(resolvedPath))
+            {
+                GESA_WARNING("Remove failed, invalid path: " + path);
+                return false;
+            }
+
+            // verify it exists
+            if (!exists(path))
+            {
+                GESA_ERROR("Remove failed, file does not exist: " + resolvedPath);
+                return false;
+            }
+
+            //check is not opened
+            for (std::pair<const uint64_t, OpenFile>& pair : _openFiles)
+            {
+                if (pair.second.path == resolvedPath)
+                {
+                    GESA_ERROR("Remove failed, file is currently open: " + resolvedPath);
+                    return false;
+                }
+            }
+
+            std::error_code ec;
+
+            //if its a dir recurse
+            if (std::filesystem::is_directory(resolvedPath, ec))
+            {
+                for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(resolvedPath, ec))
+                {
+                    if (ec)
+                    {
+                        GESA_ERROR("Remove failed while iterating directory: " + ec.message());
+                        return false;
+                    }
+
+                    std::string entryPath = entry.path().string();
+                    for (std::pair<const uint64_t, OpenFile>& pair : _openFiles)
+                    {
+                        if (pair.second.path == entryPath)
+                        {
+                            GESA_ERROR("Remove failed, file inside directory is currently open: " + entryPath);
+                            return false;
+                        }
+                    }
+                }
+
+                std::uintmax_t removedCount = std::filesystem::remove_all(resolvedPath, ec);
+                if (ec)
+                {
+                    GESA_ERROR("Remove failed on directory: " + ec.message());
+                    return false;
+                }
+
+                GESA_VERBOSE("Directory removed successfully: " + resolvedPath + " (" + std::to_string(removedCount) + " entries)");
+            }
+            else
+            {
+                if (!std::filesystem::remove(resolvedPath, ec) || ec)
+                {
+                    GESA_ERROR("Remove failed on file: " + (ec ? ec.message() : std::string("unknown error")));
+                    return false;
+                }
+
+                GESA_VERBOSE("File removed successfully: " + resolvedPath);
+            }
+
+            return true;
+        }
+
+        const std::string& FileManager::getMountedPath() const
+        {
+	        return _mountedPath;
+        }
+
     }
 }

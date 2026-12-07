@@ -7,6 +7,9 @@ namespace GESA
 
 	namespace File
 	{
+		/// <summary>
+		/// API class to handle the project file managing, note that ALL paths are treated as local from the project.
+		/// </summary>
 		class File
 		{
 			public:
@@ -17,7 +20,10 @@ namespace GESA
 				static FileReadResult read(FileHandle handle);
                 static FileWriteResult write(FileHandle handle, const std::vector<uint8_t>& data);
 				static bool rename(const std::string& oldPath, const std::string& newPath);
+				static bool move(const std::string& oldPath, const std::string& newPath);
                 static bool exists(const std::string& path);
+				static bool remove(const std::string& path);
+				static std::string File::getMountedPath();
 
 			private:
 
