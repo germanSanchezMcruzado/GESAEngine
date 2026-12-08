@@ -5,6 +5,7 @@
 #include "containers/Pool.h"
 #include "interfaces/NameFactory.h"
 #include "interfaces/IScene.h"
+#include "JSONSerializer.h"
 
 namespace GESA
 {
@@ -50,7 +51,7 @@ namespace GESA
 				size_t getChildCount() const;
 				Transform* getChild(size_t index) const;
 
-				void setup(); //resolves parent from _parentId after deserialization
+				void setup(); //resolves hierarchy after deserialization
 
 			private:
 
@@ -71,9 +72,8 @@ namespace GESA
 				Math::Vec3 _worldScale = Math::Vec3(1.0f, 1.0f, 1.0f);
 
 				// Hierarchy
-				Transform* _parent = nullptr;
 				std::vector<Transform*> _children;
-				PROPERTY(uint64_t, _parentId, UINT64_MAX, false) //for loading unloading
+				PROPERTY(Transform*, _parent, nullptr) //serialized as id, resolved on load
 		};
 		
 		REGISTER_COMPONENT(Transform, 512)

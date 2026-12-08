@@ -13,19 +13,11 @@ namespace GESA
 		// IBehaviour
 		void Transform::setup()
 		{
-			//this is called after deserializing
+			//this is called after deserializing, _parent is already resolved
 
-			if (_parentId != UINT64_MAX)
+			if (_parent != nullptr)
 			{
-				GameObject* g = Scenes::getGameObjectBySceneId(_parentId, getGameObject()->getSceneId());
-				if (g != nullptr)
-				{
-					Transform* pT = g->getComponent<Transform>();
-					if (pT != nullptr)
-					{
-						setParent(pT);
-					}
-				}
+				_parent->addChild(this);
 			}
 
 			updateWorldFromLocal();
@@ -177,16 +169,6 @@ namespace GESA
 			}
 
 			_parent = parent;
-
-			// Track parent id for serialization
-			if (_parent != nullptr)
-			{
-				_parentId = _parent->getGameObject()->getId();
-			}
-			else
-			{
-				_parentId = UINT64_MAX;
-			}
 
 			// Add to new parent
 			if (_parent != nullptr)

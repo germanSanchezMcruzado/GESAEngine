@@ -43,7 +43,7 @@ namespace GESA
 			return component;
 		}
 	
-		const std::unordered_map<std::type_index, Component*>& GameObject::getAllComponents()
+		const std::unordered_map<std::type_index, Component*> GameObject::getAllComponents()
 		{
 			std::unordered_map<std::type_index, Component*> map;
 

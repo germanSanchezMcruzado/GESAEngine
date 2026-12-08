@@ -76,10 +76,22 @@ namespace GESA
 			});
 		}
 
-		#define REGISTER_SERIALIZABLE_VECTOR(Type) \
+		#define REGISTER_SERIALIZABLE_JSON_VECTOR(Type) \
 			static bool _regVec_##Type = []() { \
 				GESA::Serializable::JSONSerializer::registerSerializableVector<Type>(); \
 				return true; \
-			}();
+			}()
+
+		#define REGISTER_SERIALIZABLE_JSON_TYPE(Type,callback) \
+			static bool _regSerType_##Type = []() { \
+				GESA::Serializable::JSONSerializer::registerSerializeFunc(typeid(Type),callback); \
+				return true; \
+			}()
+
+		#define REGISTER_DESERIALIZABLE_JSON_TYPE(Type,callback) \
+			static bool _regDesType_##Type = []() { \
+				GESA::Serializable::JSONSerializer::registerDeserializeFunc(typeid(Type),callback); \
+				return true; \
+			}()
 	}
 }

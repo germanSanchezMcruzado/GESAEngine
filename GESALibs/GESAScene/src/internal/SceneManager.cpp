@@ -543,13 +543,6 @@ namespace GESA
 				return false;
 			}
 
-			//fix up transforms
-			for (IGameObject* go : s->getAllGameObjects())
-			{
-				Transform* t = static_cast<Transform*>(go->getComponent(typeid(Transform)));
-				if (t) t->setup();
-			}
-
 			GESA_LOG("SceneManager::ensureLoaded - Scene loaded from file: " << bi);
 			return true;
 		}

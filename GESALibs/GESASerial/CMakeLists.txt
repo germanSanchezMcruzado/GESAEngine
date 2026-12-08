@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(nlohmann_json CONFIG REQUIRED)
 
 add_library(GESASerial
-    src/internal/JSONSerializer.cpp
+    src/interface/JSONSerializer.cpp
     src/interface/Serial.cpp
 )
 

@@ -2,6 +2,7 @@
 #include "interfaces/IScene.h"
 #include "interfaces/Log.h"
 #include "Activable.h"
+#include "JSONSerializer.h"
 
 namespace GESA
 {
@@ -27,7 +28,7 @@ namespace GESA
 				template<typename T>
 				void removeComponent();
 
-				const std::unordered_map<std::type_index, Component*>& getAllComponents();
+				const std::unordered_map<std::type_index, Component*> getAllComponents();
 
 				const std::string& getName() const override;
 				void setName(const std::string& name) override;
@@ -81,5 +82,19 @@ namespace GESA
 		{
 			removeComponent(std::type_index(typeid(T)));
 		}
+
+		// Register GameObject* as a serializable reference (stored as id)
+		static inline bool _regGameObjectRef = []() {
+			GESA::Serializable::JSONSerializer::registerSerializeFunc(typeid(GameObject*),
+				[](const void* data) -> nlohmann::json {
+					GameObject* ptr = *static_cast<GameObject* const*>(data);
+					return ptr ? ptr->getId() : (uint64_t)UINT64_MAX;
+				});
+			GESA::Serializable::JSONSerializer::registerDeserializeFunc(typeid(GameObject*),
+				[](const nlohmann::json& j, void* data) {
+					*static_cast<uint64_t*>(data) = j.get<uint64_t>();
+				});
+			return true;
+		}();
 	}
 }

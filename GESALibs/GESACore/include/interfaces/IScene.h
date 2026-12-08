@@ -219,6 +219,7 @@ namespace GESA
                 }
         };
 
+        //registers the component, ALSO THE FUNCTIONS TO SERIALIZE AND DESERIALIZE THE POINTERS 
         #define REGISTER_COMPONENT(ClassName, size) \
             static inline bool _regComp##ClassName = []() { \
                 ComponentRegistry::getLoaderMap()[std::type_index(typeid(ClassName))] = []() -> Containers::IPool* { \
@@ -228,6 +229,19 @@ namespace GESA
                     if (mem) return new (mem) ClassName(); \
                     return new ClassName(); \
                 }); \
+                NameFactory<IComponent*>::registerType(#ClassName, std::type_index(typeid(ClassName*)), [](void* mem) -> IComponent** { \
+                    if (mem) return (IComponent**) new (mem) ClassName*(); \
+                    return (IComponent**) new ClassName *(); \
+                }); \
+                GESA::Serializable::JSONSerializer::registerSerializeFunc(typeid(ClassName*), \
+                    [](const void* data) -> nlohmann::json { \
+                        ClassName* ptr = *static_cast<ClassName* const*>(data); \
+                        return ptr ? ptr->getGameObject()->getId() : (uint64_t)UINT64_MAX; \
+                    }); \
+                GESA::Serializable::JSONSerializer::registerDeserializeFunc(typeid(ClassName*), \
+                    [](const nlohmann::json& j, void* data) { \
+                        *static_cast<uint64_t*>(data) = j.get<uint64_t>(); \
+                    }); \
                 return true; \
             }();
 
