@@ -19,9 +19,6 @@ namespace GESA
 			public:
 				template<typename T>
 				static T* load(const std::string& path);
-				
-				template<typename T>
-				static T* get(const std::string& path);
 
 				template<typename T>
 				static void addResourceLoader(const std::string& extension, IResourceLoader* loader);
@@ -54,15 +51,7 @@ namespace GESA
 		{
 			if (_resourceSystem == nullptr) return nullptr;
 
-			return static_cast<T*>(_resourceSystem->loadResource(typeid(T), path));
-		}
-
-		template<typename T>
-		T* Resources::get(const std::string& path)
-		{
-			if (_resourceSystem == nullptr) return nullptr;
-
-			return static_cast<T*>(_resourceSystem->getResource(typeid(T), path));
+			return static_cast<T*>((void*)_resourceSystem->loadResource(typeid(T), path));
 		}
 
 		template<typename T>

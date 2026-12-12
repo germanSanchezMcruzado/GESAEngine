@@ -9,6 +9,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_library(GESAResource
     include/resources/ResourceRef.h 
     src/internal/ResourceManager.cpp
+    src/internal/ResourceRegistry.cpp
     src/interface/Resources.cpp
     src/resources/Resource.cpp
     src/resources/JSON.cpp

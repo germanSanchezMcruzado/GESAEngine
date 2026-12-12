@@ -33,8 +33,6 @@ namespace GESA
 		_sceneSystem = new Scene::SceneManager();
 		Scene::Scenes::setInstance(_sceneSystem);
 
-		Resource::ResourceList::executeAll();
-
 		_configurator = new EngineConfigurator(this);
 
 		_shouldClose = false;

@@ -18,6 +18,7 @@ namespace GESA
                 const std::string& getName() const override;
                 const std::string& getExtension() const override;
                 uint32_t getRefCount() const override;
+                uint64_t getID() const override;
 
             protected:
                 void addRef();
@@ -32,6 +33,7 @@ namespace GESA
                 std::string _name;
                 std::string _extension;
                 uint32_t _refCount = 0;
+                uint64_t _id = UINT64_MAX;
         };
     }
 }

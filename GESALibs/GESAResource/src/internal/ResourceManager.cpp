@@ -1,116 +1,67 @@
 #include "ResourceManager.h"
 #include "File.h"
 #include "interfaces/Log.h"
+#include "ResourceRegistry.h"
 
 namespace GESA
 {
     namespace Resource
     {
-        //loads the resource, assuming either local from file system NOT absolute
-        IResource* ResourceManager::loadResource(const std::type_index& typeIndex, const std::string& path)
+        //loads the resource, assuming local from file system NOT absolute
+        IResource* ResourceManager::loadResource(const std::type_index& type, uint64_t id)
         {
-            GESA_VERBOSE("Loading resource: " + path + " (type: " + std::string(typeIndex.name()) + ")");
+            //get the context info
+            ResourceContext context = getResourceContextInfo(type, id);
 
-            //first we check the path is valid
-            if (!isLocalPath(path))
+            if (!context.valid)
             {
-                GESA_ERROR("Invalid path (not local): " + path);
-                return nullptr;
-            }
-
-            //check the pool exists for this type
-            std::unordered_map<std::type_index, GESA::Containers::IPool*>::iterator poolIt = _resourcePools.find(typeIndex);
-            if (poolIt == _resourcePools.end())
-            {
-                GESA_ERROR("No pool registered for type: " + std::string(typeIndex.name()));
-                return nullptr;
-            }
-
-            //check a loader exists for this type and extension
-            std::string extension = extractExtension(path);
-            std::unordered_map<std::type_index, std::unordered_map<std::string, IResourceLoader*>>::iterator loaderTypeIt = _resourceLoaders.find(typeIndex);
-            if (loaderTypeIt == _resourceLoaders.end())
-            {
-                GESA_ERROR("No loaders registered for type: " + std::string(typeIndex.name()));
-                return nullptr;
-            }
-            std::unordered_map<std::string, IResourceLoader*>::iterator loaderIt = loaderTypeIt->second.find(extension);
-            if (loaderIt == loaderTypeIt->second.end())
-            {
-                GESA_ERROR("No loader for extension: " + extension + " (type: " + std::string(typeIndex.name()) + ")");
+                GESA_WARNING("ResourceManager::loadResource - Resource context error!");
                 return nullptr;
             }
 
             //check if this resource was already loaded
-            std::unordered_map<std::type_index, std::unordered_map<std::string, IResource*>>::iterator loadedTypeIt = _loadedResources.find(typeIndex);
-            if (loadedTypeIt != _loadedResources.end())
+            std::unordered_map<uint64_t, IResource*>::iterator loadedResourceIt = _loadedResources.find(id);
+            if (loadedResourceIt != _loadedResources.end())
             {
-                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(path);
-                if (loadedIt != loadedTypeIt->second.end())
-                {
-                    GESA_VERBOSE("Resource already loaded, returning cached: " + path);
-                    //this resource was already loaded, just return the pointer
-                    return loadedIt->second;
-                }
+                GESA_VERBOSE("Resource already loaded, returning cached: " + context.path);
+                //this resource was already loaded, just return the pointer
+                return loadedResourceIt->second;
             }
 
             //this resource was not loaded, allocate memory in the pool
-            void* mem = poolIt->second->allocate();
-            GESA_VERBOSE("Allocated memory in pool for: " + path);
+            void* mem = context.pool->allocate();
+            GESA_VERBOSE("Allocated memory in pool for: " + context.path);
 
             //load the file from disk
-            File::FileHandle file = File::File::open(path);
+            File::FileHandle file = File::File::open(context.path);
             File::FileReadResult result = File::File::read(file);
             File::File::close(file);
 
             //check if the file was read successfully
             if (!result.succeeded())
             {
-                GESA_ERROR("Failed to read file from disk: " + path);
-                poolIt->second->free(mem);
+                GESA_ERROR("Failed to read file from disk: " + context.path);
+                context.pool->free(mem);
                 return nullptr;
             }
 
-            GESA_VERBOSE("File read successfully: " + path + " (" + std::to_string(result.data.size()) + " bytes)");
+            GESA_VERBOSE("File read successfully: " + context.path + " (" + std::to_string(result.data.size()) + " bytes)");
 
             //pass the raw data to the loader so it builds the resource in the allocated memory
-            if (!loaderIt->second->load(result.data, mem))
+            if (!context.loader->load(result.data, mem))
             {
-                GESA_ERROR("Loader failed to build resource: " + path + " (extension: " + extension + ")");
-                poolIt->second->free(mem);
+                GESA_ERROR("Loader failed to build resource: " + context.path);
+                context.pool->free(mem);
                 return nullptr;
             }
 
             //register the resource in the loaded resources map
-            _loadedResources[typeIndex][path] = static_cast<IResource*>(mem);
+            _loadedResources[id] = static_cast<IResource*>(mem);
 
-            poolIt->second->markActive(mem);
+            context.pool->markActive(mem);
 
-            GESA_VERBOSE("Resource loaded: " + path + " (type: " + std::string(typeIndex.name()) + ")");
-            return _loadedResources[typeIndex][path];
-        }
-
-        IResource* ResourceManager::getResource(const std::type_index& typeIndex, const std::string& path)
-        {
-            if (!isLocalPath(path))
-            {
-                GESA_WARNING("getResource called with invalid path: " + path);
-                return nullptr;
-            }
-
-            std::unordered_map<std::type_index, std::unordered_map<std::string, IResource*>>::iterator loadedTypeIt = _loadedResources.find(typeIndex);
-            if (loadedTypeIt != _loadedResources.end())
-            {
-                std::unordered_map<std::string, IResource*>::iterator loadedIt = loadedTypeIt->second.find(path);
-                if (loadedIt != loadedTypeIt->second.end())
-                {
-                    GESA_VERBOSE("Resource found: " + path);
-                    return loadedIt->second;
-                }
-            }
-
-            GESA_VERBOSE("Resource not found: " + path);
-            return nullptr;
+            GESA_VERBOSE("Resource loaded: " + context.path + " (type: " + std::string(type.name()) + ")");
+            return _loadedResources[id];
         }
 
         void ResourceManager::removeResource(const std::type_index& typeIndex, const std::string& path)
@@ -185,6 +136,16 @@ namespace GESA
 
         void ResourceManager::onInit()
         {
+            //First step is to scan all the data dir of the system and to initialize the registry
+            _registry = new ResourceRegistry();
+            _resourcePools.clear();
+            _loadedResources.clear();
+            _resourceLoaders.clear();
+
+            Resource::ResourceList::executeAll(); //ADDS ALL pools
+
+            scanResourceSystem();
+
             GESA_VERBOSE("ResourceManager initialized");
         }
 
@@ -232,6 +193,67 @@ namespace GESA
             size_t pos = path.rfind('.');
             if (pos == std::string::npos) return "";
             return path.substr(pos);
+        }
+
+        ResourceManager::ResourceContext ResourceManager::getResourceContextInfo(const std::type_index& type, uint64_t id)
+        {
+            ResourceContext rContext;
+
+            //we check the registry exists AND the path is found for that id (it has a path assigned)
+            if (_registry == nullptr)
+            {
+                GESA_WARNING("ResourceManager::getResourceContextInfo - registry not initialized");
+                return rContext;
+            }
+
+            rContext.path = _registry->getResourcePath(id);
+
+            if (rContext.path.empty())
+            {
+                GESA_WARNING("ResourceManager::getResourceContextInfo - resource with id " + std::to_string(id) + " not found!");
+                return rContext;
+            }
+
+            GESA_VERBOSE("ResourceManager::getResourceContextInfo - Resolving context for: " + rContext.path + " (type: " + std::string(type.name()) + ")");
+
+            //first we check the path is valid
+            if (!isLocalPath(rContext.path))
+            {
+                GESA_ERROR("ResourceManager::getResourceContextInfo - Invalid path (not local): " + rContext.path);
+                return rContext;
+            }
+
+            //check the pool exists for this type
+            std::unordered_map<std::type_index, GESA::Containers::IPool*>::iterator poolIt = _resourcePools.find(type);
+            if (poolIt == _resourcePools.end())
+            {
+                GESA_ERROR("ResourceManager::getResourceContextInfo - No pool registered for type: " + std::string(type.name()));
+                return rContext;
+            }
+
+            rContext.pool = poolIt->second;
+
+            //check a loader exists for this type and extension
+            std::string extension = extractExtension(rContext.path);
+            std::unordered_map<std::type_index, std::unordered_map<std::string, IResourceLoader*>>::iterator loaderTypeIt = _resourceLoaders.find(type);
+            if (loaderTypeIt == _resourceLoaders.end())
+            {
+                GESA_ERROR("ResourceManager::getResourceContextInfo - No loaders registered for type: " + std::string(type.name()));
+                return rContext;
+            }
+
+            std::unordered_map<std::string, IResourceLoader*>::iterator loaderIt = loaderTypeIt->second.find(extension);
+            if (loaderIt == loaderTypeIt->second.end())
+            {
+                GESA_ERROR("ResourceManager::getResourceContextInfo - No loader for extension: " + extension + " (type: " + std::string(type.name()) + ")");
+                return rContext;
+            }
+
+            rContext.loader = loaderIt->second;
+
+            rContext.valid = true;
+            return rContext;
+
         }
 
     }
