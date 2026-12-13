@@ -36,8 +36,15 @@ namespace GESA
                 bool rename(const std::string& oldPath, const std::string& newPath ) override;
                 bool move(const std::string& oldPath, const std::string& newPath) override;
                 bool remove(const std::string& path) override;
+                bool isLocalPath(const std::string& path) const override;
 
                 const std::string& getMountedPath() const override;
+
+                bool isDir(const std::string& path) const override;
+                std::vector<std::string> getDirectoryFiles(const std::string& dir, bool recursive = true) const override;
+                void iterateDir(const std::string& dir, std::function<void(const std::string&)> callback, bool recursive = true) const override;
+
+                std::string getFileExtension(const std::string& path) const override;
 
             private:
 

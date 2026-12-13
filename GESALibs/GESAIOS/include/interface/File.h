@@ -23,7 +23,12 @@ namespace GESA
 				static bool move(const std::string& oldPath, const std::string& newPath);
                 static bool exists(const std::string& path);
 				static bool remove(const std::string& path);
+				static bool isLocalPath(const std::string& path);
 				static std::string File::getMountedPath();
+				static bool isDir(const std::string& path);
+				static std::vector<std::string> getDirectoryFiles(const std::string& dir, bool recursive = true);
+				static void iterateDir(const std::string& dir, std::function<void(const std::string&)> callback, bool recursive = true);
+				static std::string getFileExtension(const std::string& file);
 
 			private:
 

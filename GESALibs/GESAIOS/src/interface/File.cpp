@@ -73,11 +73,46 @@ namespace GESA
 			return s_instance->remove(path);
 		}
 
+		bool File::isLocalPath(const std::string& path)
+		{
+			if (!s_instance) return false;
+
+			return s_instance->isLocalPath(path);
+		}
+
 		std::string File::getMountedPath()
 		{
 			if (!s_instance) return "";
 
 			return s_instance->getMountedPath();
+		}
+
+		bool File::isDir(const std::string& path)
+		{
+			if (!s_instance) return false;
+
+			return s_instance->isDir(path);
+		}
+
+		std::vector<std::string> File::getDirectoryFiles(const std::string& dir, bool recursive)
+		{
+			if (!s_instance) return std::vector<std::string>();
+
+			return s_instance->getDirectoryFiles(dir, recursive);
+		}
+
+		void File::iterateDir(const std::string& dir, std::function<void(const std::string&)> callback, bool recursive)
+		{
+			if (!s_instance) return;
+
+			s_instance->iterateDir(dir, callback, recursive);
+		}
+
+		std::string File::getFileExtension(const std::string& file)
+		{
+			if (!s_instance) return "";
+
+			s_instance->getFileExtension(file);
 		}
 
 	}

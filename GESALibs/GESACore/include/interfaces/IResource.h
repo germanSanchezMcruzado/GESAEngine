@@ -44,6 +44,7 @@ namespace GESA
                 virtual bool rename(void* memory, const std::string& newName) = 0;
                 virtual bool move(void* memory, const std::string& newPath) = 0;
                 virtual bool remove(void* memory) = 0;
+                virtual bool create(void* memory) = 0;
         };
 
         class Resources;

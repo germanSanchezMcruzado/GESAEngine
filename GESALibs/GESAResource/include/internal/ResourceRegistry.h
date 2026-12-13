@@ -22,9 +22,11 @@ namespace GESA
 				const std::string getResourcePath(uint64_t id);
 				uint64_t getResourceId(const std::string& path);
 
+				bool containsId(uint64_t);
+
 			private:
 				std::unordered_map<uint64_t, std::string> _resourceIdToPathMap;
-				std::unordered_map<std::string, uint64_t> _resourceoPathToIdMap;
+				std::unordered_map<std::string, uint64_t> _resourcePathToIdMap;
 		};
 	}
 }

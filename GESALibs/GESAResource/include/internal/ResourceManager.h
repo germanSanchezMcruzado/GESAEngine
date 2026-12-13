@@ -63,9 +63,13 @@ namespace GESA
 				ResourceManager(const ResourceManager&) = delete;
 				ResourceManager& operator=(const ResourceManager&) = delete;
 
-				bool isLocalPath(const std::string& path);
-				std::string extractExtension(const std::string& path);
 				ResourceContext getResourceContextInfo(const std::type_index& type, uint64_t id);
+				GESA::Containers::IPool* getPoolForResource(const std::type_index& type);
+				IResourceLoader* getResourceLoaderForResource(const std::type_index& type, const std::string& extension);
+				uint64_t getRandomIndex();
+				bool writeMeta(const std::string& path, uint64_t id);
+				std::string metaPath(const std::string& path);
+				uint64_t getFreeId();
 
 				//Registry management
 				ResourceRegistry* _registry;

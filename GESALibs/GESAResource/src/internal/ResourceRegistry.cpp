@@ -16,15 +16,15 @@ namespace GESA
 				return;
 			}
 
-			std::unordered_map<std::string, uint64_t>::iterator pathIt = _resourceoPathToIdMap.find(path);
-			if (pathIt != _resourceoPathToIdMap.end())
+			std::unordered_map<std::string, uint64_t>::iterator pathIt = _resourcePathToIdMap.find(path);
+			if (pathIt != _resourcePathToIdMap.end())
 			{
 				GESA_WARNING("ResourceRegistry::registerResource - Path already registered to id " << pathIt->second << ": '" << path << "'. Ignoring.");
 				return;
 			}
 
 			_resourceIdToPathMap[id] = path;
-			_resourceoPathToIdMap[path] = id;
+			_resourcePathToIdMap[path] = id;
 
 			GESA_VERBOSE("ResourceRegistry::registerResource - Registered id " << id << " at path '" << path << "'");
 		}
@@ -38,7 +38,7 @@ namespace GESA
 				return;
 			}
 
-			_resourceoPathToIdMap.erase(it->second);
+			_resourcePathToIdMap.erase(it->second);
 			_resourceIdToPathMap.erase(it);
 
 			GESA_VERBOSE("ResourceRegistry::unregisterResource - Unregistered id " << id);
@@ -70,16 +70,16 @@ namespace GESA
 				return;
 			}
 
-			std::unordered_map<std::string, uint64_t>::iterator destIt = _resourceoPathToIdMap.find(newPath);
-			if (destIt != _resourceoPathToIdMap.end() && destIt->second != id)
+			std::unordered_map<std::string, uint64_t>::iterator destIt = _resourcePathToIdMap.find(newPath);
+			if (destIt != _resourcePathToIdMap.end() && destIt->second != id)
 			{
 				GESA_WARNING("ResourceRegistry::renameResource - Destination path already registered to id " << destIt->second << ": '" << newPath << "'. Aborting.");
 				return;
 			}
 
-			_resourceoPathToIdMap.erase(oldPath);
+			_resourcePathToIdMap.erase(oldPath);
 			_resourceIdToPathMap[id] = newPath;
-			_resourceoPathToIdMap[newPath] = id;
+			_resourcePathToIdMap[newPath] = id;
 
 			GESA_VERBOSE("ResourceRegistry::renameResource - Renamed id " << id << " from '" << oldPath << "' to '" << newPath << "'");
 		}
@@ -101,16 +101,16 @@ namespace GESA
 				return;
 			}
 
-			std::unordered_map<std::string, uint64_t>::iterator destIt = _resourceoPathToIdMap.find(newPath);
-			if (destIt != _resourceoPathToIdMap.end() && destIt->second != id)
+			std::unordered_map<std::string, uint64_t>::iterator destIt = _resourcePathToIdMap.find(newPath);
+			if (destIt != _resourcePathToIdMap.end() && destIt->second != id)
 			{
 				GESA_WARNING("ResourceRegistry::moveResource - Destination path already registered to id " << destIt->second << ": '" << newPath << "'. Aborting.");
 				return;
 			}
 
-			_resourceoPathToIdMap.erase(oldPath);
+			_resourcePathToIdMap.erase(oldPath);
 			_resourceIdToPathMap[id] = newPath;
-			_resourceoPathToIdMap[newPath] = id;
+			_resourcePathToIdMap[newPath] = id;
 
 			GESA_VERBOSE("ResourceRegistry::moveResource - Moved id " << id << " from '" << oldPath << "' to '" << newPath << "'");
 		}
@@ -129,14 +129,19 @@ namespace GESA
 
 		uint64_t ResourceRegistry::getResourceId(const std::string& path)
 		{
-			std::unordered_map<std::string, uint64_t>::iterator it = _resourceoPathToIdMap.find(path);
-			if (it == _resourceoPathToIdMap.end())
+			std::unordered_map<std::string, uint64_t>::iterator it = _resourcePathToIdMap.find(path);
+			if (it == _resourcePathToIdMap.end())
 			{
 				GESA_VERBOSE("ResourceRegistry::getResourceId - Path not registered: '" << path << "'");
 				return UINT64_MAX;
 			}
 
 			return it->second;
+		}
+
+		bool ResourceRegistry::containsId(uint64_t id)
+		{
+			return _resourceIdToPathMap.find(id) != _resourceIdToPathMap.end();
 		}
 	}
 }

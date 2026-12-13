@@ -70,6 +70,24 @@ namespace GESA
             return false;
         }
 
+        bool FileManager::toRelative(const std::string& absolutePath, std::string& outRelative) const
+        {
+            std::filesystem::path abs(absolutePath);
+            std::filesystem::path mount(_mountedPath);
+
+            std::filesystem::path rel = abs.lexically_relative(mount);
+
+            //if its empty or goes back
+            if (rel.empty() || rel.generic_string().rfind("..", 0) == 0)
+            {
+                GESA_WARNING("FileManager::toRelative - path outside mount: " + absolutePath);
+                return false;
+            }
+
+            outRelative = rel.generic_string(); // forward slashes
+            return true;
+        }
+
         FileHandle FileManager::open(const std::string& path, FileMode mode, bool forceCreate)
         {
             GESA_VERBOSE("Opening file: " + path + " (mode: " + std::to_string(static_cast<int>(mode)) + ", forceCreate: " + (forceCreate ? "true" : "false") + ")");
@@ -434,9 +452,101 @@ namespace GESA
             return true;
         }
 
+        bool FileManager::isLocalPath(const std::string& path) const
+        {
+            return !isAbsolute(path);
+        }
+
         const std::string& FileManager::getMountedPath() const
         {
 	        return _mountedPath;
+        }
+
+        bool FileManager::isDir(const std::string& path) const
+        {
+            std::string resolved = path;
+
+            if (!resolvePath(resolved))
+            {
+                return false;
+            }
+
+            std::error_code ec;
+            return std::filesystem::is_directory(resolved, ec);
+        }
+
+        void FileManager::iterateDir(const std::string& dir, std::function<void(const std::string&)> callback, bool recursive) const
+        {
+            std::string resolved = dir;
+            if (!resolvePath(resolved))
+            {
+                GESA_WARNING("FileManager::iterateDir - invalid dir: " + dir);
+                return;
+            }
+
+            std::error_code ec;
+            if (!std::filesystem::is_directory(resolved, ec))
+            {
+                GESA_WARNING("FileManager::iterateDir - not a directory: " + resolved);
+                return;
+            }
+
+            if (recursive)
+            {
+                for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(resolved, ec))
+                {
+                    if (ec)
+                    {
+                        GESA_ERROR("FileManager::iterateDir - iteration error: " + ec.message());
+                        return;
+                    }
+
+                    if (!entry.is_regular_file()) continue;
+
+                    std::string rel;
+                    if (toRelative(entry.path().string(), rel)) callback(rel);
+                }
+            }
+            else
+            {
+                for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(resolved, ec))
+                {
+                    if (ec)
+                    {
+                        GESA_ERROR("FileManager::iterateDir - iteration error: " + ec.message());
+                        return;
+                    }
+
+                    if (!entry.is_regular_file()) continue;
+
+                    std::string rel;
+                    if (toRelative(entry.path().string(), rel)) callback(rel);
+                }
+            }
+        }
+
+        std::vector<std::string> FileManager::getDirectoryFiles(const std::string& dir, bool recursive) const
+        {
+            std::vector<std::string> files;
+            iterateDir(dir, [&files](const std::string& p) { files.push_back(p); }, recursive);
+            return files;
+        }
+
+        std::string FileManager::getFileExtension(const std::string& path) const
+        {
+            std::string resolved = path;
+
+            if (!resolvePath(resolved))
+            {
+                return "";
+            }
+
+            if (isDir(path))
+            {
+                return "";
+            }
+
+            return std::filesystem::path(resolved).extension().string();
         }
 
     }

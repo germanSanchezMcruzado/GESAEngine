@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <functional>
+
 #include "ISystem.h"
 
 namespace GESA
@@ -66,6 +68,11 @@ namespace GESA
 				virtual bool rename(const std::string& oldPath, const std::string& newPath) = 0;
 				virtual bool move(const std::string& oldPath, const std::string& newPath) = 0;
 				virtual bool remove(const std::string& path) = 0;
+				virtual bool isDir(const std::string& path) const = 0;
+				virtual bool isLocalPath(const std::string& path) const = 0;
+				virtual std::vector<std::string> getDirectoryFiles(const std::string& dir, bool recursive = true) const = 0;
+				virtual void iterateDir(const std::string& dir, std::function<void(const std::string&)> callback, bool recursive = true) const = 0;
+				virtual std::string getFileExtension(const std::string& filePath) const = 0;
 
 				virtual const std::string& getMountedPath() const = 0;
 
