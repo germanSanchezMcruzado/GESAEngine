@@ -105,7 +105,7 @@ namespace GESA
 
             if (_resource->release() == 0)
             {
-                Resources::remove(typeid(T), _resource->getID());
+                Resources::unload(typeid(T), _resource->getID());
             }
             _resource = nullptr;
         }
