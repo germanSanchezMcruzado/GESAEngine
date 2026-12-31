@@ -10,6 +10,11 @@ namespace GESA
         {
             public:
                 bool load(const std::vector<uint8_t>& data, void* memory) override;
+                bool save(void* memory, std::vector<uint8_t>& outData) override;
+                bool rename(void* memory, const std::string& newName) override;
+                bool move(void* memory, const std::string& newPath) override;
+                bool remove(void* memory) override;
+                bool create(void* memory) override;
         };
 
         REGISTER_LOADER(JSON, ".json", JSONLoader)

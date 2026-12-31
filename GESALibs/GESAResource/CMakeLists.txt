@@ -16,6 +16,8 @@ add_library(GESAResource
     src/loaders/JSONLoader.cpp
 )
 
+target_link_options(GESAResource INTERFACE "/WHOLEARCHIVE:$<TARGET_FILE:GESAResource>")
+
 add_library(GESAResource_EngineAccess INTERFACE)
 
 target_include_directories(GESAResource_EngineAccess INTERFACE

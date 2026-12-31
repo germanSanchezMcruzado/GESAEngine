@@ -112,7 +112,7 @@ namespace GESA
 		{
 			if (!s_instance) return "";
 
-			s_instance->getFileExtension(file);
+			return s_instance->getFileExtension(file);
 		}
 
 	}
